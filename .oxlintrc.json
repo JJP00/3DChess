@@ -1,0 +1,39 @@
+{
+  "plugins": ["react"],
+  "rules": {
+    "react/no-unknown-property": [
+      "warn",
+      {
+        "ignore": [
+          "args",
+          "attach",
+          "castShadow",
+          "depthWrite",
+          "dispose",
+          "fragmentShader",
+          "geometry",
+          "intensity",
+          "material",
+          "position",
+          "receiveShadow",
+          "rotation",
+          "rotation-y",
+          "scale",
+          "shadow-camera-bottom",
+          "shadow-camera-far",
+          "shadow-camera-left",
+          "shadow-camera-near",
+          "shadow-camera-right",
+          "shadow-camera-top",
+          "shadow-mapSize",
+          "shadow-normalBias",
+          "side",
+          "transparent",
+          "uniforms",
+          "vertexShader",
+          "visible"
+        ]
+      }
+    ]
+  }
+}

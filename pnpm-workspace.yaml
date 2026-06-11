@@ -1,0 +1,9 @@
+allowBuilds:
+  esbuild: true
+  msgpackr-extract: set this to true or false
+minimumReleaseAge: 7
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - semver
+  - effect
+  - '@effect/platform-node-shared'
