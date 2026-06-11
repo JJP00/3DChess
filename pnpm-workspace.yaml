@@ -1,3 +1,6 @@
+packages:
+  - 'apps/*'
+
 allowBuilds:
   esbuild: true
   msgpackr-extract: set this to true or false
@@ -7,3 +10,5 @@ trustPolicyExclude:
   - semver
   - effect
   - '@effect/platform-node-shared'
+  - chokidar
+  - undici-types
