@@ -3,16 +3,19 @@
   "version": "0.0.1",
   "private": true,
   "description": "3D Chess monorepo",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "dev:front": "pnpm --filter 3dchess_front dev",
-    "dev:back": "pnpm --filter 3dchess_back dev",
-    "dev": "pnpm --parallel -r run dev",
-    "build:front": "pnpm --filter 3dchess_front build",
-    "build:back": "pnpm --filter 3dchess_back build",
-    "build": "pnpm -r run build",
-    "test:back": "pnpm --filter 3dchess_back test",
-    "test:e2e": "pnpm --filter 3dchess_back test:e2e",
-    "lint:front": "pnpm --filter 3dchess_front lint",
-    "lint:back": "pnpm --filter 3dchess_back lint"
+    "dev:front": "npm run dev --workspace=3dchess_front",
+    "dev:back": "npm run dev --workspace=3dchess_back",
+    "dev": "npm run dev --workspaces --if-present",
+    "build:front": "npm run build --workspace=3dchess_front",
+    "build:back": "npm run build --workspace=3dchess_back",
+    "build": "npm run build --workspaces --if-present",
+    "test:back": "npm run test --workspace=3dchess_back",
+    "test:e2e": "npm run test:e2e --workspace=3dchess_back",
+    "lint:front": "npm run lint --workspace=3dchess_front",
+    "lint:back": "npm run lint --workspace=3dchess_back"
   }
 }
