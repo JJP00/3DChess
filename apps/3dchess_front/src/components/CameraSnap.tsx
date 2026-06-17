@@ -1,7 +1,7 @@
-import { useEffect, useRef, ElementRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import * as THREE from "three";
+import { useEffect, useRef, ElementRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
 
 // Snap angles (radians) — edit these to change snap points
 const AZIMUTHAL_SNAPS = [
@@ -73,17 +73,16 @@ export default function CameraSnap({ controlsRef, enabled }: CameraSnapProps) {
       }
     };
 
-    controls.addEventListener("start", onStart);
-    controls.addEventListener("end", onEnd);
+    controls.addEventListener('start', onStart);
+    controls.addEventListener('end', onEnd);
     return () => {
-      controls.removeEventListener("start", onStart);
-      controls.removeEventListener("end", onEnd);
+      controls.removeEventListener('start', onStart);
+      controls.removeEventListener('end', onEnd);
     };
   }, [controlsRef, enabled]);
 
   useFrame((_, delta) => {
-    if (!enabled || isDragging.current || !snapTarget.current || !controlsRef.current)
-      return;
+    if (!enabled || isDragging.current || !snapTarget.current || !controlsRef.current) return;
 
     const controls = controlsRef.current;
     const currentAz = controls.getAzimuthalAngle();
@@ -95,16 +94,11 @@ export default function CameraSnap({ controlsRef, enabled }: CameraSnapProps) {
     const newPol = THREE.MathUtils.lerp(currentPol, targetPol, t);
 
     const radius = camera.position.distanceTo(controls.target);
-    camera.position
-      .setFromSphericalCoords(radius, newPol, newAz)
-      .add(controls.target);
+    camera.position.setFromSphericalCoords(radius, newPol, newAz).add(controls.target);
     camera.lookAt(controls.target);
     controls.update(); // sync OrbitControls internal state
 
-    if (
-      Math.abs(currentAz - targetAz) < 0.001 &&
-      Math.abs(currentPol - targetPol) < 0.001
-    ) {
+    if (Math.abs(currentAz - targetAz) < 0.001 && Math.abs(currentPol - targetPol) < 0.001) {
       snapTarget.current = null;
       controls.enableDamping = true; // re-enable damping for next interaction
     }

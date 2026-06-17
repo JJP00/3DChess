@@ -1,14 +1,14 @@
-import { Piece } from "../class/Piece.ts";
-import { useMemo, useRef, useState } from "react";
-import { getPromotionPieces } from "../data/promotionPieces";
-import { MeshPortalMaterial, useGLTF } from "@react-three/drei";
-import { extend, useFrame, type ThreeElement } from "@react-three/fiber";
-import { useControls } from "leva";
-import * as THREE from "three";
-import { geometry } from "maath";
-import AnimatedPiece from "./AnimatedPiece.tsx";
+import { Piece } from '../class/Piece.ts';
+import { useMemo, useRef, useState } from 'react';
+import { getPromotionPieces } from '../data/promotionPieces';
+import { MeshPortalMaterial, useGLTF } from '@react-three/drei';
+import { extend, useFrame, type ThreeElement } from '@react-three/fiber';
+import { useControls } from 'leva';
+import * as THREE from 'three';
+import { geometry } from 'maath';
+import AnimatedPiece from './AnimatedPiece.tsx';
 
-declare module "@react-three/fiber" {
+declare module '@react-three/fiber' {
   interface ThreeElements {
     roundedPlaneGeometry: ThreeElement<typeof geometry.RoundedPlaneGeometry>;
   }
@@ -16,7 +16,7 @@ declare module "@react-three/fiber" {
 extend({ RoundedPlaneGeometry: geometry.RoundedPlaneGeometry });
 
 interface PawnPromotionProps {
-  color: "w" | "b";
+  color: 'w' | 'b';
   pieceScale: number;
   piecePosition: [number, number, number];
   position: [number, number, number];
@@ -36,9 +36,7 @@ export default function PawnPromotion({
   visible,
   onPieceSelect,
 }: PawnPromotionProps) {
-  const { nodes, materials } = useGLTF(
-    "./models/Chess4-Draco.glb",
-  ) as unknown as {
+  const { nodes, materials } = useGLTF('./models/Chess4-Draco.glb') as unknown as {
     nodes: Record<string, THREE.Mesh>;
     materials: Record<string, THREE.Material>;
   };
@@ -62,17 +60,17 @@ export default function PawnPromotion({
     borderColor,
     backgroundColor,
   } = useControls(
-    "PawnPromotion",
+    'PawnPromotion',
     {
-      ambientColor: "#ffffff",
+      ambientColor: '#ffffff',
       ambientIntensity: { value: 0.6, min: 0, max: 10, step: 0.1 },
-      directionalColor: "#ffffff",
+      directionalColor: '#ffffff',
       lightX: { value: 3, min: -10, max: 10, step: 0.1 },
       lightY: { value: 3, min: -10, max: 10, step: 0.1 },
       lightZ: { value: 1, min: -10, max: 10, step: 0.1 },
       lightIntensity: { value: 4.5, min: 0, max: 20, step: 0.1 },
-      borderColor: "#383838",
-      backgroundColor: "#777777",
+      borderColor: '#383838',
+      backgroundColor: '#777777',
     },
     { collapsed: true },
   );
@@ -99,11 +97,8 @@ export default function PawnPromotion({
 
   return (
     <>
-      <group visible={visible} rotation-y={color === "w" ? Math.PI : 0}>
-        <mesh
-          ref={borderPlaneRef}
-          position={[position[0], position[1], position[2] - 0.001]}
-        >
+      <group visible={visible} rotation-y={color === 'w' ? Math.PI : 0}>
+        <mesh ref={borderPlaneRef} position={[position[0], position[1], position[2] - 0.001]}>
           <roundedPlaneGeometry
             args={[planeSize[0] + borderWidth, planeSize[1] + borderWidth, 0.1]}
           />
@@ -112,7 +107,7 @@ export default function PawnPromotion({
         <mesh ref={portalPlaneRef} position={position}>
           <roundedPlaneGeometry args={[planeSize[0], planeSize[1], 0.05]} />
           <MeshPortalMaterial resolution={512} blur={0}>
-            <color attach={"background"} args={[backgroundColor]} />
+            <color attach={'background'} args={[backgroundColor]} />
             <ambientLight color={ambientColor} intensity={ambientIntensity} />
             <directionalLight
               color={directionalColor}

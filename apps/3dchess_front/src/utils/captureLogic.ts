@@ -1,5 +1,5 @@
-import { Piece } from "../class/Piece.ts";
-import { squareToCardinal } from "./fenTranslation.ts";
+import { Piece } from '../class/Piece.ts';
+import { squareToCardinal } from './fenTranslation.ts';
 
 export interface CaptureResult {
   capturedId: string | null;
@@ -20,9 +20,7 @@ export function resolveCapture(
     return { capturedId: null, graveyardPos: null };
   }
 
-  const capturedSquare = move.isEnPassant()
-    ? move.to[0] + move.from[1]
-    : move.to;
+  const capturedSquare = move.isEnPassant() ? move.to[0] + move.from[1] : move.to;
 
   const [cx, cz] = squareToCardinal(capturedSquare);
 
@@ -32,16 +30,10 @@ export function resolveCapture(
     return { capturedId: null, graveyardPos: null };
   }
 
-  const sideX = move.color === "w" ? -6 : 6;
-  const alreadyDead = prev.filter(
-    (p) => Math.abs(p.pos[0] - sideX) < 0.5,
-  ).length;
+  const sideX = move.color === 'w' ? -6 : 6;
+  const alreadyDead = prev.filter((p) => Math.abs(p.pos[0] - sideX) < 0.5).length;
 
-  const graveyardPos: [number, number, number] = [
-    sideX,
-    victim.pos[1],
-    -3.5 + alreadyDead * 0.8,
-  ];
+  const graveyardPos: [number, number, number] = [sideX, victim.pos[1], -3.5 + alreadyDead * 0.8];
 
   return { capturedId: victim.id, graveyardPos };
 }

@@ -1,7 +1,7 @@
-import { Move } from "chess.js";
-import { Piece } from "../class/Piece.ts";
-import { resolveCapture } from "./captureLogic.ts";
-import { resolveCastling } from "./castleLogic.ts";
+import { Move } from 'chess.js';
+import { Piece } from '../class/Piece.ts';
+import { resolveCapture } from './captureLogic.ts';
+import { resolveCastling } from './castleLogic.ts';
 
 export function computeNextPieces(
   prev: Piece[],

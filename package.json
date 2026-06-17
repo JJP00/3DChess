@@ -2,10 +2,14 @@
   "name": "3dchess",
   "version": "0.0.1",
   "private": true,
+  "type": "module",
   "description": "3D Chess monorepo",
   "workspaces": [
     "apps/*"
   ],
+  "devDependencies": {
+    "prettier": "^3.4.2"
+  },
   "scripts": {
     "dev:front": "npm run dev --workspace=3dchess_front",
     "dev:back": "npm run dev --workspace=3dchess_back",
@@ -16,6 +20,10 @@
     "test:back": "npm run test --workspace=3dchess_back",
     "test:e2e": "npm run test:e2e --workspace=3dchess_back",
     "lint:front": "npm run lint --workspace=3dchess_front",
-    "lint:back": "npm run lint --workspace=3dchess_back"
+    "lint:back": "npm run lint --workspace=3dchess_back",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .prettierignore",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .prettierignore",
+    "lint": "npm run lint:front && npm run lint:back",
+    "lint:fix": "npm run lint:front -- --fix && npm run lint:back -- --fix"
   }
 }

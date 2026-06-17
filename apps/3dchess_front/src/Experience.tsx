@@ -1,20 +1,18 @@
-import { OrbitControls } from "@react-three/drei";
-import { Perf } from "r3f-perf";
-import { Suspense, useEffect, useRef, useState, ElementRef } from "react";
-import Chessboard, { type GameState } from "./components/Chessboard.tsx";
-import { useControls } from "leva";
-import { useThree } from "@react-three/fiber";
-import CameraSnap from "./components/CameraSnap.tsx";
-import * as THREE from "three";
+import { OrbitControls } from '@react-three/drei';
+import { Perf } from 'r3f-perf';
+import { Suspense, useEffect, useRef, useState, ElementRef } from 'react';
+import Chessboard, { type GameState } from './components/Chessboard.tsx';
+import { useControls } from 'leva';
+import { useThree } from '@react-three/fiber';
+import CameraSnap from './components/CameraSnap.tsx';
+import * as THREE from 'three';
 
 function WireframeToggle({ enabled }: { enabled: boolean }) {
   const scene = useThree((state) => state.scene);
   useEffect(() => {
     scene.traverse((child) => {
       if (child instanceof THREE.Mesh && child.material) {
-        const mats = Array.isArray(child.material)
-          ? child.material
-          : [child.material];
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
         mats.forEach((m) => (m.wireframe = enabled));
       }
     });
@@ -24,7 +22,7 @@ function WireframeToggle({ enabled }: { enabled: boolean }) {
 
 export default function Experience() {
   const controlsRef = useRef<ElementRef<typeof OrbitControls>>(null);
-  const [turn, setTurn] = useState<"w" | "b">("w");
+  const [turn, setTurn] = useState<'w' | 'b'>('w');
   const [gameState, setGameState] = useState<GameState>({
     isCheckmate: false,
     isStalemate: false,

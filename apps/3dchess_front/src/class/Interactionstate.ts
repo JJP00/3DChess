@@ -1,4 +1,4 @@
-import { Square } from "chess.js";
+import { Square } from 'chess.js';
 
 export interface InteractionState {
   selectedId: string | null;

@@ -1,19 +1,16 @@
-import { useMemo } from "react";
-import { squareToCardinal } from "../utils/fenTranslation";
-import { Square } from "chess.js";
-import * as THREE from "three";
-import vertexShader from "../shaders/squareHighlights/squareHighlight.vert.glsl";
-import fragmentShader from "../shaders/squareHighlights/squareHighlight.frag.glsl";
+import { useMemo } from 'react';
+import { squareToCardinal } from '../utils/fenTranslation';
+import { Square } from 'chess.js';
+import * as THREE from 'three';
+import vertexShader from '../shaders/squareHighlights/squareHighlight.vert.glsl';
+import fragmentShader from '../shaders/squareHighlights/squareHighlight.frag.glsl';
 
 interface SquareHighlightProps {
   squares: Square[];
   color: string;
 }
 
-export default function SquareHighlight({
-  squares,
-  color,
-}: SquareHighlightProps) {
+export default function SquareHighlight({ squares, color }: SquareHighlightProps) {
   const uniforms = useMemo(
     () => ({
       colorBase: { value: new THREE.Color(color) },

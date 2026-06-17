@@ -37,7 +37,7 @@
 //   return FENret;
 // }
 
-import { Square } from "chess.js";
+import { Square } from 'chess.js';
 
 export function cardinalToSquare(x: number, z: number): Square {
   const number = z + 4.5;

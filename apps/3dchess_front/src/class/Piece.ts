@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from 'three';
 
 export interface Piece {
   id: string;
@@ -6,5 +6,5 @@ export interface Piece {
   material: THREE.Material;
   pos: [x: number, y: number, z: number];
   rotation?: [x: number, y: number, z: number];
-  color: "w" | "b";
+  color: 'w' | 'b';
 }
