@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "devDependencies": {
-    "prettier": "^3.4.2"
+    "prettier": "^3.8.4"
   },
   "scripts": {
     "dev:front": "npm run dev --workspace=3dchess_front",
