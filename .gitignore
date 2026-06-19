@@ -22,4 +22,4 @@ Thumbs.db
 .env.*.local
 
 # SQLite
-.sqlite
+*.sqlite
