@@ -8,6 +8,7 @@
     "apps/*"
   ],
   "devDependencies": {
+    "husky": "^9.1.7",
     "prettier": "^3.8.4"
   },
   "scripts": {
@@ -24,6 +25,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .prettierignore",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .prettierignore",
     "lint": "npm run lint:front && npm run lint:back",
-    "lint:fix": "npm run lint:front -- --fix && npm run lint:back -- --fix"
+    "lint:fix": "npm run lint:front -- --fix && npm run lint:back -- --fix",
+    "prepare": "husky"
   }
 }

@@ -62,16 +62,16 @@ export class Game extends AggregateRoot<GameProps> {
     super(props, id);
   }
 
-  static create(whitePlayerName: string, id?: UniqueEntityID) : Either<DomainError, Game> {
-    const whitePlayerRes = Player.create(whitePlayerName, "w")
+  static create(whitePlayerName: string, id?: UniqueEntityID): Either<DomainError, Game> {
+    const whitePlayerRes = Player.create(whitePlayerName, 'w');
     if (whitePlayerRes.isLeft()) {
       return left(whitePlayerRes.value);
     }
-    const chessBoard = new Chess;
+    const chessBoard = new Chess();
     const status = 'waiting';
     const roomId = this.generateRoomCode();
 
-    return right(new Game({roomId,whitePlayer: whitePlayerRes.value,chessBoard,status},id))
+    return right(new Game({ roomId, whitePlayer: whitePlayerRes.value, chessBoard, status }, id));
   }
 
   join(blackPlayerName: string): Either<DomainError, Game> {
@@ -89,7 +89,12 @@ export class Game extends AggregateRoot<GameProps> {
     return right(this);
   }
 
-  move(playerId: string, from: string, to: string, promotion?: string): Either<GameError, MoveResult> {
+  move(
+    playerId: string,
+    from: string,
+    to: string,
+    promotion?: string,
+  ): Either<GameError, MoveResult> {
     if (this.props.status !== 'active') {
       return left(GameError.create('Game is not active'));
     }

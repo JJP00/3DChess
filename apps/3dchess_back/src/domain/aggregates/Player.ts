@@ -4,7 +4,7 @@ import { Either, left, right } from 'src/shared/either';
 
 export interface PlayerProps {
   name: string;
-  color: "w" | 'b';
+  color: 'w' | 'b';
 }
 
 const RESERVED_NAMES = ['admin', 'root', 'sysadmin', 'support', 'moderator', 'null'];
