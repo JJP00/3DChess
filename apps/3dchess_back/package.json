@@ -5,7 +5,9 @@
   "private": true,
   "license": "UNLICENSED",
   "pnpm": {
-    "onlyBuiltDependencies": ["better-sqlite3"]
+    "onlyBuiltDependencies": [
+      "better-sqlite3"
+    ]
   },
   "scripts": {
     "build": "nest build",
@@ -28,6 +30,8 @@
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/typeorm": "^11.0.2",
     "better-sqlite3": "^12.11.1",
+    "chess.js": "^1.4.0",
+    "nanoid": "^3.3.13",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "shallow-equal-object": "^1.1.1",

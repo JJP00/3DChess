@@ -1,4 +1,5 @@
-verano joven 
+verano joven
+
 # 3D Chess — React Three Fiber
 
 A 3D chess game built with **React Three Fiber** and **Three.js**, using **chess.js v1.4.0** as the chess engine. The board is rendered in 3D with animated piece movement, and all game rules are delegated to `chess.js`.
@@ -13,6 +14,7 @@ A 3D chess game built with **React Three Fiber** and **Three.js**, using **chess
 ## Installation
 
 This is an **npm workspaces monorepo** with two apps:
+
 - `apps/3dchess_front` — React frontend
 - `apps/3dchess_back` — NestJS backend
 
@@ -29,6 +31,7 @@ pnpm install
 This installs dependencies for both workspaces. Shared packages are hoisted to the root `node_modules`.
 
 > **Note:** If you previously installed with a different package manager, delete all `node_modules` folders first:
+>
 > ```bash
 > rm -rf node_modules apps/*/node_modules
 > ```
@@ -36,6 +39,7 @@ This installs dependencies for both workspaces. Shared packages are hoisted to t
 ### Add a new dependency
 
 **For the frontend:**
+
 ```bash
 npm install <package> --workspace=3dchess_front
 # or
@@ -43,6 +47,7 @@ pnpm add <package> --filter 3dchess_front
 ```
 
 **For the backend:**
+
 ```bash
 npm install <package> --workspace=3dchess_back
 # or
@@ -50,6 +55,7 @@ pnpm add <package> --filter 3dchess_back
 ```
 
 **Dev dependencies:**
+
 ```bash
 npm install <package> --save-dev --workspace=3dchess_back
 # or
@@ -58,16 +64,16 @@ pnpm add -D <package> --filter 3dchess_back
 
 ### Common scripts
 
-| Command              | Description                          |
-| -------------------- | ------------------------------------ |
-| `npm run dev`        | Start both frontend and backend      |
-| `npm run dev:front`  | Start frontend only (Vite)           |
-| `npm run dev:back`   | Start backend only (NestJS)          |
-| `npm run build`      | Build both apps                      |
-| `npm run lint`       | Run ESLint in both workspaces        |
-| `npm run lint:fix`   | Auto-fix lint issues                 |
-| `npm run format`     | Format all files with Prettier       |
-| `npm run format:check` | Check formatting without writing   |
+| Command                | Description                      |
+| ---------------------- | -------------------------------- |
+| `npm run dev`          | Start both frontend and backend  |
+| `npm run dev:front`    | Start frontend only (Vite)       |
+| `npm run dev:back`     | Start backend only (NestJS)      |
+| `npm run build`        | Build both apps                  |
+| `npm run lint`         | Run ESLint in both workspaces    |
+| `npm run lint:fix`     | Auto-fix lint issues             |
+| `npm run format`       | Format all files with Prettier   |
+| `npm run format:check` | Check formatting without writing |
 
 ## Architecture
 

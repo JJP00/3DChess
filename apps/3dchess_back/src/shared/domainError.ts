@@ -22,7 +22,7 @@ export class UnexpectedError implements DomainError {
   }
 }
 
-export class ValidationUserError implements DomainError {
+export class PlayerValidationError implements DomainError {
   private _msg: string;
 
   private constructor(msg: string) {
@@ -33,7 +33,23 @@ export class ValidationUserError implements DomainError {
     return this._msg;
   }
 
-  public static create(msg: string): ValidationUserError {
-    return new ValidationUserError(msg);
+  public static create(msg: string): PlayerValidationError {
+    return new PlayerValidationError(msg);
+  }
+}
+
+export class GameError implements DomainError {
+  private _msg: string;
+
+  private constructor(msg: string) {
+    this._msg = msg;
+  }
+
+  get errorMessage() {
+    return this._msg;
+  }
+
+  public static create(msg: string): GameError {
+    return new GameError(msg);
   }
 }

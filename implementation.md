@@ -4,29 +4,29 @@
 
 ### Frontend (`apps/3dchess_front`)
 
-| Layer              | Technology                          |
-| ------------------ | ----------------------------------- |
-| **Framework**      | React 19                            |
-| **Language**       | TypeScript 6                        |
-| **Bundler**        | Vite 6                              |
-| **3D Rendering**   | @react-three/fiber 9 + drei 10      |
-| **3D Engine**      | Three.js 0.174                      |
-| **Chess Engine**   | chess.js 1.4.0                      |
-| **Debug UI**       | leva 0.10                           |
-| **Shader Support** | vite-plugin-glsl                    |
+| Layer              | Technology                     |
+| ------------------ | ------------------------------ |
+| **Framework**      | React 19                       |
+| **Language**       | TypeScript 6                   |
+| **Bundler**        | Vite 6                         |
+| **3D Rendering**   | @react-three/fiber 9 + drei 10 |
+| **3D Engine**      | Three.js 0.174                 |
+| **Chess Engine**   | chess.js 1.4.0                 |
+| **Debug UI**       | leva 0.10                      |
+| **Shader Support** | vite-plugin-glsl               |
 
 ### Backend (`apps/3dchess_back`)
 
-| Layer              | Technology                          |
-| ------------------ | ----------------------------------- |
-| **Framework**      | NestJS 11                           |
-| **Runtime**        | Node.js                             |
-| **Language**       | TypeScript 5                        |
-| **HTTP Layer**     | Express (via @nestjs/platform-express) |
-| **Chess Engine**   | chess.js 1.4.0                      |
-| **WebSocket**      | @nestjs/websockets + socket.io (to be added) |
-| **Database**       | SQLite via better-sqlite3 (active games + history) |
-| **Testing**        | Jest 29 + Supertest 7               |
+| Layer            | Technology                                         |
+| ---------------- | -------------------------------------------------- |
+| **Framework**    | NestJS 11                                          |
+| **Runtime**      | Node.js                                            |
+| **Language**     | TypeScript 5                                       |
+| **HTTP Layer**   | Express (via @nestjs/platform-express)             |
+| **Chess Engine** | chess.js 1.4.0                                     |
+| **WebSocket**    | @nestjs/websockets + socket.io (to be added)       |
+| **Database**     | SQLite via better-sqlite3 (active games + history) |
+| **Testing**      | Jest 29 + Supertest 7                              |
 
 ---
 
@@ -37,6 +37,7 @@
 Creates a new game and assigns the creator as White.
 
 **Request:**
+
 ```json
 {
   "nickname": "Alice"
@@ -44,6 +45,7 @@ Creates a new game and assigns the creator as White.
 ```
 
 **Response `201`:**
+
 ```json
 {
   "gameId": "abc123",
@@ -60,6 +62,7 @@ Creates a new game and assigns the creator as White.
 Returns all games waiting for a second player (lobby).
 
 **Response `200`:**
+
 ```json
 [
   {
@@ -77,6 +80,7 @@ Returns all games waiting for a second player (lobby).
 Assigns the joining player as Black.
 
 **Request:**
+
 ```json
 {
   "nickname": "Bob"
@@ -84,6 +88,7 @@ Assigns the joining player as Black.
 ```
 
 **Response `200`:**
+
 ```json
 {
   "gameId": "abc123",
@@ -94,6 +99,7 @@ Assigns the joining player as Black.
 ```
 
 **Errors:**
+
 - `404` — Game not found
 - `409` — Game already has 2 players
 
@@ -104,6 +110,7 @@ Assigns the joining player as Black.
 Returns the full game state. Used for reconnection after page refresh or network loss.
 
 **Response `200`:**
+
 ```json
 {
   "gameId": "abc123",
@@ -124,6 +131,7 @@ Returns the full game state. Used for reconnection after page refresh or network
 ```
 
 **Errors:**
+
 - `404` — Game not found
 
 ---
@@ -133,6 +141,7 @@ Returns the full game state. Used for reconnection after page refresh or network
 Returns the ordered list of moves played in the game.
 
 **Response `200`:**
+
 ```json
 {
   "gameId": "abc123",
@@ -145,6 +154,7 @@ Returns the ordered list of moves played in the game.
 ```
 
 **Errors:**
+
 - `404` — Game not found
 
 ---
@@ -154,6 +164,7 @@ Returns the ordered list of moves played in the game.
 Cancels a game that hasn't started yet (status = 'waiting'). Only the creator can cancel.
 
 **Request:**
+
 ```json
 {
   "nickname": "Alice",
@@ -162,6 +173,7 @@ Cancels a game that hasn't started yet (status = 'waiting'). Only the creator ca
 ```
 
 **Response `200`:**
+
 ```json
 {
   "message": "Game cancelled",
@@ -170,18 +182,20 @@ Cancels a game that hasn't started yet (status = 'waiting'). Only the creator ca
 ```
 
 **Errors:**
+
 - `404` — Game not found
 - `403` — Not the game creator (token mismatch)
 - `409` — Game already active or finished (cannot cancel)
 
 **Server cleanup on cancel:**
+
 ```typescript
 // Delete from SQLite
 db.prepare(`DELETE FROM games WHERE gameId = ?`).run(gameId);
 db.prepare(`DELETE FROM moves WHERE gameId = ?`).run(gameId);
 
 // Cleanup in-memory state
-gameSockets.get(gameId)?.forEach(s => {
+gameSockets.get(gameId)?.forEach((s) => {
   socketToGame.delete(s);
   s.leave(gameId);
 });
@@ -200,6 +214,7 @@ for (const [token, data] of tokenToPlayer) {
 A player voluntarily forfeits the game. The opponent wins.
 
 **Request:**
+
 ```json
 {
   "nickname": "Alice",
@@ -208,6 +223,7 @@ A player voluntarily forfeits the game. The opponent wins.
 ```
 
 **Response `200`:**
+
 ```json
 {
   "gameId": "abc123",
@@ -218,6 +234,7 @@ A player voluntarily forfeits the game. The opponent wins.
 ```
 
 **Errors:**
+
 - `404` — Game not found
 - `403` — Player not in this game
 - `409` — Game not active or already finished
@@ -229,6 +246,7 @@ A player voluntarily forfeits the game. The opponent wins.
 Returns a list of completed games (checkmate, stalemate, draw, or forfeit).
 
 **Query parameters:**
+
 - `player` (optional) — Filter by nickname
 - `limit` (optional, default: 20) — Max results
 - `offset` (optional, default: 0) — Pagination offset
@@ -236,6 +254,7 @@ Returns a list of completed games (checkmate, stalemate, draw, or forfeit).
 **Example:** `GET /games/history?player=Alice&limit=10&offset=0`
 
 **Response `200`:**
+
 ```json
 [
   {
@@ -261,6 +280,7 @@ ws://host/ws?gameId={id}&nickname={name}
 ```
 
 On connection, the server:
+
 1. Looks up the game room by `gameId`
 2. Identifies the player by `nickname`
 3. Replaces any previous dead socket for that player (reconnection)
@@ -269,6 +289,7 @@ On connection, the server:
 ### Client → Server Messages
 
 #### Move
+
 ```json
 {
   "type": "move",
@@ -281,6 +302,7 @@ On connection, the server:
 `promotion` is optional. Only required when a pawn reaches the last rank. Values: `"q"`, `"r"`, `"b"`, `"n"`.
 
 #### Draw offer
+
 ```json
 {
   "type": "draw_offer"
@@ -288,6 +310,7 @@ On connection, the server:
 ```
 
 #### Draw response
+
 ```json
 {
   "type": "draw_response",
@@ -302,6 +325,7 @@ On connection, the server:
 ### Server → Client Messages
 
 #### `move` — A legal move was made
+
 ```json
 {
   "type": "move",
@@ -319,6 +343,7 @@ On connection, the server:
 ```
 
 #### `game_ready` — Both players connected, game can start
+
 ```json
 {
   "type": "game_ready",
@@ -331,6 +356,7 @@ On connection, the server:
 ```
 
 #### `player_joined` — Second player connected
+
 ```json
 {
   "type": "player_joined",
@@ -342,6 +368,7 @@ On connection, the server:
 Sent **only to Player A** (the game creator). Player B already knows they joined (they just received the REST response), so this message is not broadcast to them.
 
 #### `game_over` — Game ended
+
 ```json
 {
   "type": "game_over",
@@ -356,6 +383,7 @@ Sent **only to Player A** (the game creator). Player B already knows they joined
 Possible `result` values: `"checkmate"`, `"stalemate"`, `"draw"`, `"resignation"`, `"timeout"`.
 
 #### `error` — Rejected action
+
 ```json
 {
   "type": "error",
@@ -365,15 +393,16 @@ Possible `result` values: `"checkmate"`, `"stalemate"`, `"draw"`, `"resignation"
 
 #### Draw-related errors
 
-| Scenario | Error message |
-|----------|---------------|
+| Scenario                                              | Error message                                |
+| ----------------------------------------------------- | -------------------------------------------- |
 | Draw offer when game is still waiting (only 1 player) | `"Cannot offer draw — waiting for opponent"` |
-| Draw offer when one already pending | `"Draw offer already pending"` |
-| Draw response when none exists | `"No pending draw offer"` |
-| Player responds to their own offer | `"Cannot respond to your own draw offer"` |
-| Non-participant sends action | `"Not a player in this game"` |
+| Draw offer when one already pending                   | `"Draw offer already pending"`               |
+| Draw response when none exists                        | `"No pending draw offer"`                    |
+| Player responds to their own offer                    | `"Cannot respond to your own draw offer"`    |
+| Non-participant sends action                          | `"Not a player in this game"`                |
 
 #### `state_sync` — Full state sent on reconnection
+
 ```json
 {
   "type": "state_sync",
@@ -390,14 +419,13 @@ Possible `result` values: `"checkmate"`, `"stalemate"`, `"draw"`, `"resignation"
   "draw": false,
   "gameOver": false,
   "moveCount": 1,
-  "moves": [
-    { "san": "e4", "from": "e2", "to": "e4" }
-  ],
+  "moves": [{ "san": "e4", "from": "e2", "to": "e4" }],
   "pendingDrawOffer": null
 }
 ```
 
 #### `draw_offer` — A player offers a draw
+
 ```json
 {
   "type": "draw_offer",
@@ -408,6 +436,7 @@ Possible `result` values: `"checkmate"`, `"stalemate"`, `"draw"`, `"resignation"
 Broadcast to **both** players. The recipient shows accept/decline UI. The offerer sees "Draw offered — waiting for response."
 
 #### `draw_offer_cancelled` — A pending draw offer was cancelled
+
 ```json
 {
   "type": "draw_offer_cancelled",
@@ -417,11 +446,13 @@ Broadcast to **both** players. The recipient shows accept/decline UI. The offere
 ```
 
 Triggered when:
+
 - The offering player makes a move (implicitly withdraws the offer)
 - The opponent makes a move (implicitly declines the offer)
 - The game ends (checkmate, resignation, etc.)
 
 #### `draw_response` — A player accepts or declines a draw
+
 ```json
 {
   "type": "draw_response",
@@ -659,25 +690,25 @@ CREATE INDEX idx_games_black ON games(black);
 
 #### Field Naming Convention
 
-| Layer | Naming | Rationale |
-|-------|--------|-----------|
-| SQLite columns | `fromSquare`, `toSquare` | `from` and `to` are SQL reserved words |
-| TypeScript interfaces | `from`, `to` | Matches chess.js API |
-| WebSocket messages | `from`, `to` | Matches client-side chess.js |
-| REST responses | `from`, `to` | Consistent with WebSocket |
+| Layer                 | Naming                   | Rationale                              |
+| --------------------- | ------------------------ | -------------------------------------- |
+| SQLite columns        | `fromSquare`, `toSquare` | `from` and `to` are SQL reserved words |
+| TypeScript interfaces | `from`, `to`             | Matches chess.js API                   |
+| WebSocket messages    | `from`, `to`             | Matches client-side chess.js           |
+| REST responses        | `from`, `to`             | Consistent with WebSocket              |
 
 The database service layer maps between `from`/`to` (TypeScript) and `fromSquare`/`toSquare` (SQL).
 
 #### Why SQLite?
 
-| Concern | Detail |
-|---------|--------|
-| **Zero infrastructure** | File-based. No server process, no configuration, no hosting cost. |
-| **Crash recovery** | On restart, load all games WHERE status != 'finished' into memory. Done. |
-| **No migration** | Game over = `UPDATE games SET status = 'finished'`. Single atomic write. |
-| **Performance** | `better-sqlite3` handles 100,000+ writes/second. Chess moves every 5-30s are trivial. |
-| **ACID** | Transactions ensure move + game state update are atomic. |
-| **Deployment** | One file (`chess.db`). Copy it to back up everything. |
+| Concern                 | Detail                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| **Zero infrastructure** | File-based. No server process, no configuration, no hosting cost.                     |
+| **Crash recovery**      | On restart, load all games WHERE status != 'finished' into memory. Done.              |
+| **No migration**        | Game over = `UPDATE games SET status = 'finished'`. Single atomic write.              |
+| **Performance**         | `better-sqlite3` handles 100,000+ writes/second. Chess moves every 5-30s are trivial. |
+| **ACID**                | Transactions ensure move + game state update are atomic.                              |
+| **Deployment**          | One file (`chess.db`). Copy it to back up everything.                                 |
 
 #### Operations
 
@@ -686,27 +717,37 @@ import Database from 'better-sqlite3';
 const db = new Database('chess.db');
 
 // Create game
-db.prepare(`INSERT INTO games (gameId, white, fen, status, createdAt, lastActivityAt)
-  VALUES (?, ?, ?, 'waiting', ?, ?)`).run(gameId, nickname, START_FEN, new Date().toISOString(), new Date().toISOString());
+db.prepare(
+  `INSERT INTO games (gameId, white, fen, status, createdAt, lastActivityAt)
+  VALUES (?, ?, ?, 'waiting', ?, ?)`,
+).run(gameId, nickname, START_FEN, new Date().toISOString(), new Date().toISOString());
 
 // Join game
-db.prepare(`UPDATE games SET black = ?, status = 'active', lastActivityAt = ? WHERE gameId = ?`)
-  .run(nickname, new Date().toISOString(), gameId);
+db.prepare(
+  `UPDATE games SET black = ?, status = 'active', lastActivityAt = ? WHERE gameId = ?`,
+).run(nickname, new Date().toISOString(), gameId);
 
 // Record move (within transaction)
 const recordMove = db.transaction((gameId: string, move: MoveRecord, fen: string, pgn: string) => {
-  db.prepare(`INSERT INTO moves (gameId, moveIndex, san, fromSquare, toSquare, color, promotion)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`).run(gameId, move.index, move.san, move.from, move.to, move.color, move.promotion);
-  db.prepare(`UPDATE games SET fen = ?, pgn = ?, moveCount = moveCount + 1, lastActivityAt = ? WHERE gameId = ?`)
-    .run(fen, pgn, new Date().toISOString(), gameId);
+  db.prepare(
+    `INSERT INTO moves (gameId, moveIndex, san, fromSquare, toSquare, color, promotion)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(gameId, move.index, move.san, move.from, move.to, move.color, move.promotion);
+  db.prepare(
+    `UPDATE games SET fen = ?, pgn = ?, moveCount = moveCount + 1, lastActivityAt = ? WHERE gameId = ?`,
+  ).run(fen, pgn, new Date().toISOString(), gameId);
 });
 
 // Game over
-db.prepare(`UPDATE games SET status = 'finished', result = ?, winner = ?, finishedAt = ?, lastActivityAt = ?
-  WHERE gameId = ?`).run(result, winner, new Date().toISOString(), new Date().toISOString(), gameId);
+db.prepare(
+  `UPDATE games SET status = 'finished', result = ?, winner = ?, finishedAt = ?, lastActivityAt = ?
+  WHERE gameId = ?`,
+).run(result, winner, new Date().toISOString(), new Date().toISOString(), gameId);
 
 // Lobby (waiting games)
-const lobby = db.prepare(`SELECT gameId, white, createdAt FROM games WHERE status = 'waiting'`).all();
+const lobby = db
+  .prepare(`SELECT gameId, white, createdAt FROM games WHERE status = 'waiting'`)
+  .all();
 
 // Crash recovery
 const activeGames = db.prepare(`SELECT * FROM games WHERE status != 'finished'`).all();
@@ -717,14 +758,16 @@ const activeGames = db.prepare(`SELECT * FROM games WHERE status != 'finished'`)
 ```typescript
 function handleGameOver(gameId: string, result: string, winner: string | null) {
   // Single atomic update — no migration needed
-  db.prepare(`UPDATE games SET status = 'finished', result = ?, winner = ?, finishedAt = ?, lastActivityAt = ?
-    WHERE gameId = ?`).run(result, winner, new Date().toISOString(), new Date().toISOString(), gameId);
+  db.prepare(
+    `UPDATE games SET status = 'finished', result = ?, winner = ?, finishedAt = ?, lastActivityAt = ?
+    WHERE gameId = ?`,
+  ).run(result, winner, new Date().toISOString(), new Date().toISOString(), gameId);
 
   // Notify players
   broadcastToRoom(gameId, { type: 'game_over', result, winner });
 
   // Cleanup in-memory state
-  gameSockets.get(gameId)?.forEach(s => {
+  gameSockets.get(gameId)?.forEach((s) => {
     socketToGame.delete(s);
     s.leave(gameId);
   });
@@ -807,23 +850,27 @@ src/
 For a TFM, full user registration is out of scope. Instead, use a lightweight token system for destructive operations:
 
 **Nickname** — used for:
+
 - WebSocket connection (`?gameId={id}&nickname={name}`)
 - Moves, draw offers, draw responses
 - Reconnection (server matches nickname to existing player slot)
 
 **Token** — used for destructive operations:
+
 - `DELETE /games/{id}` (cancel waiting game)
 - `POST /games/{id}/resign` (forfeit game)
 
 #### Token Flow
 
 1. **Generate token** on `POST /games` and `POST /games/{id}/join`:
+
    ```typescript
    import { nanoid } from 'nanoid';
    const playerToken = nanoid(16);
    ```
 
 2. **Return token** in response:
+
    ```json
    {
      "gameId": "abc123",
@@ -833,10 +880,11 @@ For a TFM, full user registration is out of scope. Instead, use a lightweight to
    ```
 
 3. **Client stores token** (e.g., in memory or sessionStorage) and sends it for destructive operations:
+
    ```json
    // DELETE /games/{id}
    { "nickname": "Alice", "token": "V1StGXR8_Z5jdHi6B" }
-   
+
    // POST /games/{id}/resign
    { "nickname": "Alice", "token": "V1StGXR8_Z5jdHi6B" }
    ```
