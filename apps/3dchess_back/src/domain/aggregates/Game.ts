@@ -4,48 +4,14 @@ import { AggregateRoot, UniqueEntityID } from 'src/shared/ddd';
 import { Either, left, right } from 'src/shared/either';
 import { DomainError, GameError } from 'src/shared/domainError';
 import { customAlphabet } from 'nanoid';
-
-export interface MoveRecord {
-  san: string;
-  from: string;
-  to: string;
-  color: 'w' | 'b';
-  promotion?: string;
-}
-
-export interface GameState {
-  gameId: string;
-  fen: string;
-  turn: 'white' | 'black';
-  players: { white: string; black?: string };
-  check: boolean;
-  checkmate: boolean;
-  stalemate: boolean;
-  draw: boolean;
-  gameOver: boolean;
-  moveCount: number;
-  pendingDrawOffer: { offeredBy: string; offeredAt: number } | null;
-  status: 'waiting' | 'active' | 'finished';
-  result?: string;
-  winner?: 'white' | 'black' | null;
-}
-
-export interface MoveResult {
-  san: string;
-  from: string;
-  to: string;
-  color: 'w' | 'b';
-  fen: string;
-  turn: 'white' | 'black';
-  check: boolean;
-  checkmate: boolean;
-  stalemate: boolean;
-  draw: boolean;
-  gameOver: boolean;
-}
+import type { MoveRecord, GameRestoreParams, GameState, MoveResult } from 'src/common/interfaces/game.interfaces';
 
 export interface GameProps {
   roomId: string;
+  date?: string;
+  createdAt: string;
+  finishedAt?: string;
+  lastActivityAt: string;
   whitePlayer: Player;
   blackPlayer?: Player;
   chessBoard: Chess;
@@ -70,8 +36,67 @@ export class Game extends AggregateRoot<GameProps> {
     const chessBoard = new Chess();
     const status = 'waiting';
     const roomId = this.generateRoomCode();
+    const now = new Date().toISOString();
 
-    return right(new Game({ roomId, whitePlayer: whitePlayerRes.value, chessBoard, status }, id));
+    return right(
+      new Game(
+        { roomId, createdAt: now, lastActivityAt: now, whitePlayer: whitePlayerRes.value, chessBoard, status },
+        id,
+      ),
+    );
+  }
+
+  static restore(params: GameRestoreParams, id?: UniqueEntityID): Either<DomainError, Game> {
+    const chessBoard = new Chess();
+
+    if (params.pgn) {
+      try {
+        chessBoard.loadPgn(params.pgn);
+      } catch {
+        return left(GameError.create('Invalid PGN in stored game'));
+      }
+    } else {
+      chessBoard.load(params.fen);
+    }
+
+    const whitePlayerRes = Player.create(params.whitePlayerName, 'w');
+    if (whitePlayerRes.isLeft()) {
+      return left(whitePlayerRes.value);
+    }
+
+    let blackPlayer: Player | undefined;
+    if (params.blackPlayerName) {
+      const blackPlayerRes = Player.create(params.blackPlayerName, 'b');
+      if (blackPlayerRes.isLeft()) {
+        return left(blackPlayerRes.value);
+      }
+      blackPlayer = blackPlayerRes.value;
+    }
+
+    chessBoard.setHeader('White', params.whitePlayerName);
+    if (params.blackPlayerName) {
+      chessBoard.setHeader('Black', params.blackPlayerName);
+    }
+    chessBoard.setHeader('Date', params.createdAt.slice(0, 10).replace(/-/g, '.'));
+
+    return right(
+      new Game(
+        {
+          roomId: params.gameId,
+          date: params.createdAt.slice(0, 10).replace(/-/g, '.'),
+          createdAt: params.createdAt,
+          finishedAt: params.finishedAt,
+          lastActivityAt: params.lastActivityAt,
+          whitePlayer: whitePlayerRes.value,
+          blackPlayer,
+          chessBoard,
+          status: params.status,
+          result: params.result,
+          winner: params.winner,
+        },
+        id,
+      ),
+    );
   }
 
   join(blackPlayerName: string): Either<DomainError, Game> {
@@ -83,9 +108,14 @@ export class Game extends AggregateRoot<GameProps> {
     if (blackPlayerRes.isLeft()) {
       return left(blackPlayerRes.value);
     }
-
     this.props.blackPlayer = blackPlayerRes.value;
     this.props.status = 'active';
+    this.props.date = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+    this.props.lastActivityAt = new Date().toISOString();
+
+    this.props.chessBoard.setHeader('White', this.props.whitePlayer.name);
+    this.props.chessBoard.setHeader('Black', this.props.blackPlayer.name);
+    this.props.chessBoard.setHeader('Date', this.props.date);
     return right(this);
   }
 
@@ -116,6 +146,7 @@ export class Game extends AggregateRoot<GameProps> {
     }
 
     this.props.pendingDrawOffer = undefined;
+    this.props.lastActivityAt = new Date().toISOString();
 
     const turnColor = this.props.chessBoard.turn() === 'w' ? 'white' : 'black';
 
@@ -135,6 +166,7 @@ export class Game extends AggregateRoot<GameProps> {
 
     if (this.props.chessBoard.isGameOver()) {
       this.props.status = 'finished';
+      this.props.finishedAt = new Date().toISOString();
       if (this.props.chessBoard.isCheckmate()) {
         this.props.result = 'checkmate';
         this.props.winner = this.props.chessBoard.turn() === 'w' ? 'black' : 'white';
@@ -165,6 +197,7 @@ export class Game extends AggregateRoot<GameProps> {
     }
 
     this.props.pendingDrawOffer = { offeredBy: player.name, offeredAt: Date.now() };
+    this.props.lastActivityAt = new Date().toISOString();
     return right(this);
   }
 
@@ -184,6 +217,7 @@ export class Game extends AggregateRoot<GameProps> {
 
     if (!accept) {
       this.props.pendingDrawOffer = undefined;
+      this.props.lastActivityAt = new Date().toISOString();
       return right(this);
     }
 
@@ -191,6 +225,8 @@ export class Game extends AggregateRoot<GameProps> {
     this.props.result = 'draw';
     this.props.winner = null;
     this.props.pendingDrawOffer = undefined;
+    this.props.finishedAt = new Date().toISOString();
+    this.props.lastActivityAt = this.props.finishedAt;
     return right(this);
   }
 
@@ -210,6 +246,8 @@ export class Game extends AggregateRoot<GameProps> {
     this.props.result = 'resignation';
     this.props.winner = opponentColor;
     this.props.pendingDrawOffer = undefined;
+    this.props.finishedAt = new Date().toISOString();
+    this.props.lastActivityAt = this.props.finishedAt;
     return right(this);
   }
 
@@ -233,6 +271,10 @@ export class Game extends AggregateRoot<GameProps> {
       status: this.props.status,
       result: this.props.result,
       winner: this.props.winner,
+      date: this.props.date,
+      createdAt: this.props.createdAt,
+      finishedAt: this.props.finishedAt,
+      lastActivityAt: this.props.lastActivityAt,
     };
   }
 

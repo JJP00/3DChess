@@ -1,5 +1,3 @@
-verano joven
-
 # 3D Chess — React Three Fiber
 
 A 3D chess game built with **React Three Fiber** and **Three.js**, using **chess.js v1.4.0** as the chess engine. The board is rendered in 3D with animated piece movement, and all game rules are delegated to `chess.js`.
@@ -24,8 +22,6 @@ From the project root:
 
 ```bash
 npm install
-# or
-pnpm install
 ```
 
 This installs dependencies for both workspaces. Shared packages are hoisted to the root `node_modules`.
@@ -42,24 +38,18 @@ This installs dependencies for both workspaces. Shared packages are hoisted to t
 
 ```bash
 npm install <package> --workspace=3dchess_front
-# or
-pnpm add <package> --filter 3dchess_front
 ```
 
 **For the backend:**
 
 ```bash
 npm install <package> --workspace=3dchess_back
-# or
-pnpm add <package> --filter 3dchess_back
 ```
 
 **Dev dependencies:**
 
 ```bash
 npm install <package> --save-dev --workspace=3dchess_back
-# or
-pnpm add -D <package> --filter 3dchess_back
 ```
 
 ### Common scripts
