@@ -4,7 +4,12 @@ import { AggregateRoot, UniqueEntityID } from 'src/shared/ddd';
 import { Either, left, right } from 'src/shared/either';
 import { DomainError, GameError } from 'src/shared/domainError';
 import { customAlphabet } from 'nanoid';
-import type { MoveRecord, GameRestoreParams, GameState, MoveResult } from 'src/common/interfaces/game.interfaces';
+import type {
+  MoveRecord,
+  GameRestoreParams,
+  GameState,
+  MoveResult,
+} from 'src/common/interfaces/game.interfaces';
 
 export interface GameProps {
   roomId: string;
@@ -40,7 +45,14 @@ export class Game extends AggregateRoot<GameProps> {
 
     return right(
       new Game(
-        { roomId, createdAt: now, lastActivityAt: now, whitePlayer: whitePlayerRes.value, chessBoard, status },
+        {
+          roomId,
+          createdAt: now,
+          lastActivityAt: now,
+          whitePlayer: whitePlayerRes.value,
+          chessBoard,
+          status,
+        },
         id,
       ),
     );

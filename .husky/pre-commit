@@ -5,4 +5,7 @@ echo "Running lint:fix..."
 npm run lint --workspace=3dchess_front -- --fix || true
 npm run lint --workspace=3dchess_back -- --fix || true
 
+echo "Staging fixes..."
+git add -u
+
 exit 0
