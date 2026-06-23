@@ -9,7 +9,7 @@ import type {
   GameRestoreParams,
   GameState,
   MoveResult,
-} from 'src/common/interfaces/game.interfaces';
+} from 'src/domain/interfaces/game.interfaces';
 
 export interface GameProps {
   roomId: string;

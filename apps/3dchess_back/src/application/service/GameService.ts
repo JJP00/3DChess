@@ -1,0 +1,27 @@
+import type { Either } from 'src/shared/either';
+import type { DomainError } from 'src/shared/domainError';
+import type { GameState, MoveResult, MoveRecord } from 'src/domain/interfaces/game.interfaces';
+
+export interface GameService {
+  createGame(whitePlayerName: string): Promise<Either<DomainError, GameState>>;
+  joinGame(roomId: string, blackPlayerName: string): Promise<Either<DomainError, GameState>>;
+  makeMove(
+    roomId: string,
+    playerId: string,
+    from: string,
+    to: string,
+    promotion?: string,
+  ): Promise<Either<DomainError, MoveResult>>;
+  offerDraw(roomId: string, playerId: string): Promise<Either<DomainError, GameState>>;
+  respondToDraw(
+    roomId: string,
+    playerId: string,
+    accept: boolean,
+  ): Promise<Either<DomainError, GameState>>;
+  resign(roomId: string, playerId: string): Promise<Either<DomainError, GameState>>;
+  getGameState(roomId: string): Promise<Either<DomainError, GameState>>;
+  getGameHistory(
+    roomId: string,
+  ): Promise<Either<DomainError, { moves: MoveRecord[]; pgn: string }>>;
+  listGames(status?: string): Promise<Either<DomainError, GameState[]>>;
+}
