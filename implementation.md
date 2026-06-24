@@ -30,6 +30,30 @@
 
 ---
 
+## Service Methods — Transport Mapping
+
+All gameplay logic lives in `IGameService`. Controllers and the gateway are thin adapters that call the same methods.
+
+| Method                                             | REST | Socket.IO | Notes                                          |
+| -------------------------------------------------- | :--: | :-------: | ---------------------------------------------- |
+| `createGame(whitePlayerName)`                      |  ✓   |           | Returns `roomId` + `playerId`                  |
+| `joinGame(roomId, blackPlayerName)`                |  ✓   |           | Joins existing room, returns `playerId`        |
+| `makeMove(roomId, playerId, from, to, promotion?)` |      |     ✓     | Real-time with acknowledgement → `MoveResult`  |
+| `offerDraw(roomId, playerId)`                      |      |     ✓     | Real-time, broadcast to both players           |
+| `respondToDraw(roomId, playerId, accept)`          |      |     ✓     | Real-time, accept/decline                      |
+| `resign(roomId, playerId)`                         |      |     ✓     | Forfeit via WS (could also be REST with token) |
+| `getGameState(roomId)`                             |  ✓   |     ✓     | REST for initial load, WS for reconnection     |
+| `getGameHistory(roomId)`                           |  ✓   |           | REST only, not real-time                       |
+| `listGames(status?, limit?, offset?)`              |  ✓   |           | Lobby + history, paginated                     |
+
+### Why this split?
+
+- **REST** for one-shot actions (create, join, list, history) and initial state fetch
+- **Socket.IO** for real-time gameplay (move, draw, resign) — acknowledgements give request/reply semantics over the persistent connection
+- **Both** for `getGameState` — REST serves the first page load; WS delivers `state_sync` on reconnect
+
+---
+
 ## REST Endpoints
 
 ### `POST /games` — Create a game
@@ -57,20 +81,34 @@ Creates a new game and assigns the creator as White.
 
 ---
 
-### `GET /games` — List active games
+### `GET /games` — List games (lobby/history)
 
-Returns all games waiting for a second player (lobby).
+Returns paginated games. Filter by status: `waiting` (lobby), `active` (in-progress), `finished` (history).
+
+**Query parameters:**
+
+- `status` (optional) — Filter: `'waiting'`, `'active'`, `'finished'`
+- `limit` (optional, default: 20) — Max results per page
+- `offset` (optional, default: 0) — Pagination offset
+
+**Example:** `GET /games?status=waiting&limit=10&offset=0`
 
 **Response `200`:**
 
 ```json
-[
-  {
-    "gameId": "abc123",
-    "nickname": "Alice",
-    "createdAt": "2025-06-18T10:30:00Z"
-  }
-]
+{
+  "items": [
+    {
+      "gameId": "abc123",
+      "players": { "white": "Alice" },
+      "status": "waiting",
+      "createdAt": "2025-06-18T10:30:00Z"
+    }
+  ],
+  "total": 42,
+  "limit": 10,
+  "offset": 0
+}
 ```
 
 ---
@@ -209,64 +247,33 @@ for (const [token, data] of tokenToPlayer) {
 
 ---
 
-### `POST /games/{id}/resign` — Resign from a game
-
-A player voluntarily forfeits the game. The opponent wins.
-
-**Request:**
-
-```json
-{
-  "nickname": "Alice",
-  "token": "V1StGXR8_Z5jdHi6B"
-}
-```
-
-**Response `200`:**
-
-```json
-{
-  "gameId": "abc123",
-  "result": "resignation",
-  "winner": "black",
-  "message": "Alice resigned"
-}
-```
-
-**Errors:**
-
-- `404` — Game not found
-- `403` — Player not in this game
-- `409` — Game not active or already finished
-
----
-
 ### `GET /games/history` — Past games
 
-Returns a list of completed games (checkmate, stalemate, draw, or forfeit).
+Convenience alias for `GET /games?status=finished`. Accepts the same `limit`/`offset` pagination parameters.
 
 **Query parameters:**
 
-- `player` (optional) — Filter by nickname
 - `limit` (optional, default: 20) — Max results
 - `offset` (optional, default: 0) — Pagination offset
-
-**Example:** `GET /games/history?player=Alice&limit=10&offset=0`
 
 **Response `200`:**
 
 ```json
-[
-  {
-    "gameId": "xyz789",
-    "white": "Alice",
-    "black": "Bob",
-    "result": "checkmate",
-    "winner": "white",
-    "moveCount": 42,
-    "finishedAt": "2025-06-18T11:45:00Z"
-  }
-]
+{
+  "items": [
+    {
+      "gameId": "xyz789",
+      "players": { "white": "Alice", "black": "Bob" },
+      "result": "checkmate",
+      "winner": "white",
+      "moveCount": 42,
+      "finishedAt": "2025-06-18T11:45:00Z"
+    }
+  ],
+  "total": 128,
+  "limit": 10,
+  "offset": 0
+}
 ```
 
 ---
@@ -346,6 +353,16 @@ The gateway validates `playerId` against `whitePlayerId`/`blackPlayerId` in the 
 ```
 
 `accept` is required. `true` = accept, `false` = decline.
+
+#### Resign
+
+```json
+{
+  "type": "resign"
+}
+```
+
+No extra data needed — the server identifies the player from their socket's `playerId`.
 
 ---
 
@@ -795,6 +812,8 @@ No manual recovery needed. TypeORM's `synchronize: true` creates tables on start
 
 ### NestJS Module Structure
 
+Current layout (as implemented):
+
 ```
 src/
 ├── domain/
@@ -803,27 +822,35 @@ src/
 │   │   └── Player.ts            # AggregateRoot — player name validation
 │   ├── entity/
 │   │   └── GameEntity.ts        # TypeORM entity (DB schema)
-│   └── interfaces/
-│       └── game.interfaces.ts   # GameState, MoveResult, GameRestoreParams, MoveRecord
+│   ├── interfaces/
+│   │   └── game.interfaces.ts   # GameState, MoveResult, GameRestoreParams, MoveRecord
+│   └── repository/
+│       └── IGameRepository.ts   # Repository interface
 ├── application/
 │   └── service/
 │       ├── IGameService.ts      # Interface — all game operations
-│       ├── Chess.service.ts     # TypeORMGameService — implementation
-│       └── GameMapper.ts        # GameEntity ↔ Game aggregate (toDomain / toPersistence)
+│       ├── Game.service.ts      # GameService — current implementation
+│       └── app.service.ts       # Default NestJS hello endpoint
 ├── infrastructure/
-│   └── config/
-│       └── database.module.ts   # TypeORM + better-sqlite3 setup
+│   ├── config/
+│   │   └── database.module.ts   # TypeORM + better-sqlite3 setup
+│   └── persistence/
+│       ├── persistence.module.ts       # Repository provider wiring
+│       ├── MemoryTypeORMRepository.ts  # Caching TypeORM repository
+│       └── GameMapper.ts               # GameEntity ↔ Game aggregate
 ├── presentation/
-│   ├── controllers/
-│   │   └── app.controller.ts    # REST endpoints (planned)
-│   ├── dto/                     # Request/response shapes (planned)
-│   └── gateways/                # WebSocket gateway (planned)
+│   └── controllers/
+│       ├── app.controller.ts    # GET / (only endpoint wired today)
+│       └── app.controller.spec.ts
 └── shared/
     ├── ddd.ts                   # Entity<T>, AggregateRoot<T>, UniqueEntityID
-    ├── domainError.ts           # DomainError, GameError, GameNotFound, etc.
+    ├── domainError.ts           # DomainError, UnexpectedError, GameError, GameNotFound, InvalidGameStatus
     ├── either.ts                # Either<L, A> monad for error handling
-    └── enums.ts                 # GameStatus, GameResult, PlayerColor
+    ├── enums.ts                 # GameStatus, GameResult, PlayerColor
+    └── repository.ts
 ```
+
+Planned but not yet created: `dto/`, `gateways/`, `GameController`.
 
 #### DDD Layering
 

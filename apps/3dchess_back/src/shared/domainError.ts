@@ -69,3 +69,19 @@ export class GameNotFound implements DomainError {
     return new GameNotFound(`roomId: ${roomID} not found, try another ID.`);
   }
 }
+
+export class InvalidGameStatus implements DomainError {
+  private _status: string;
+
+  private constructor(status: string) {
+    this._status = status;
+  }
+
+  get errorMessage() {
+    return `Invalid game status: ${this._status}`;
+  }
+
+  public static create(status: string): InvalidGameStatus {
+    return new InvalidGameStatus(status);
+  }
+}
