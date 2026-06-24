@@ -1,6 +1,11 @@
 import type { Either } from 'src/shared/either';
 import type { DomainError } from 'src/shared/domainError';
-import type { GameState, MoveResult, MoveRecord } from 'src/domain/interfaces/game.interfaces';
+import type {
+  GameState,
+  MoveResult,
+  MoveRecord,
+  PaginatedGames,
+} from 'src/domain/interfaces/game.interfaces';
 
 export interface IGameService {
   createGame(whitePlayerName: string): Promise<Either<DomainError, GameState>>;
@@ -23,5 +28,9 @@ export interface IGameService {
   getGameHistory(
     roomId: string,
   ): Promise<Either<DomainError, { moves: MoveRecord[]; pgn: string }>>;
-  listGames(status?: string): Promise<Either<DomainError, GameState[]>>;
+  listGames(
+    status?: string,
+    limit?: number,
+    offset?: number,
+  ): Promise<Either<DomainError, PaginatedGames>>;
 }

@@ -273,18 +273,45 @@ Returns a list of completed games (checkmate, stalemate, draw, or forfeit).
 
 ## WebSocket — Real-time Gameplay
 
+Uses **Socket.IO** (`@nestjs/platform-socket.io`) with **acknowledgements** (request/reply pattern). The gateway calls `IGameService` methods — same service as REST controllers.
+
+```typescript
+@WebSocketGateway({
+  cors: { origin: 'http://localhost:5173' },
+  namespace: 'game',
+})
+export class GameGateway {
+  constructor(private readonly gameService: IGameService) {}
+
+  @SubscribeMessage('move')
+  async handleMove(
+    client: Socket,
+    [data, callback]: [MovePayload, Function],
+  ) {
+    const result = await this.gameService.makeMove(...);
+    callback(result.isLeft() ? { error: result.value.errorMessage } : result.value);
+  }
+}
+```
+
+Rooms map `roomId → socket.join(roomId)`. Reconnection via `connectionStateRecovery` (Socket.IO v4.6+).
+
 ### Connection
 
 ```
-ws://host/ws?gameId={id}&nickname={name}
+ws://host/game
 ```
 
-On connection, the server:
+On connection, the client sends a `join` event with the room code. The server identifies the player by their stored `playerId` (UUID) — no nickname matching needed since the UUID survives DB roundtrips.
 
-1. Looks up the game room by `gameId`
-2. Identifies the player by `nickname`
-3. Replaces any previous dead socket for that player (reconnection)
-4. Sends the current game state if the game is already in progress
+```typescript
+socket.emit('join', { roomId: 'ABC12345', playerId: 'uuid-...' }, (res) => {
+  if (res.error) showError(res.error);
+  // res contains current GameState for reconnection
+});
+```
+
+The gateway validates `playerId` against `whitePlayerId`/`blackPlayerId` in the entity. Reconnection is automatic — same `playerId` gets the same spot.
 
 ### Client → Server Messages
 
@@ -651,42 +678,69 @@ All game data (active and completed) lives in a single SQLite database. No migra
 #### Schema
 
 ```sql
-CREATE TABLE games (
-  gameId TEXT PRIMARY KEY,
-  white TEXT,
-  black TEXT,
+CREATE TABLE game_entity (
+  id TEXT PRIMARY KEY,              -- UUID, internal identity
+  roomId TEXT NOT NULL,             -- 8-char public room code (e.g. "ABC12345")
+  whitePlayer TEXT NOT NULL,        -- Display name
+  whitePlayerId TEXT NOT NULL,      -- Player UUID (survives roundtrips)
+  blackPlayer TEXT,                 -- Display name (null until joined)
+  blackPlayerId TEXT,               -- Player UUID (null until joined)
   fen TEXT NOT NULL DEFAULT 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-  pgn TEXT,
+  pgn TEXT,                         -- Full move history (null for waiting games)
   status TEXT NOT NULL DEFAULT 'waiting',  -- 'waiting' | 'active' | 'finished'
-  result TEXT,                              -- 'checkmate' | 'stalemate' | 'draw' | 'resignation' | 'timeout' | null
-  winner TEXT,                              -- 'white' | 'black' | null (draws)
-  moveCount INTEGER NOT NULL DEFAULT 0,
+  result TEXT,                      -- 'checkmate' | 'stalemate' | 'draw' | 'resignation' | 'timeout' | null
+  winner TEXT,                      -- 'white' | 'black' | null
   createdAt TEXT NOT NULL,
   finishedAt TEXT,
-  lastActivityAt TEXT NOT NULL  -- Updated on every move, resign, draw action
-);
-
-CREATE TABLE moves (
-  gameId TEXT NOT NULL,
-  moveIndex INTEGER NOT NULL,
-  san TEXT NOT NULL,
-  fromSquare TEXT NOT NULL,
-  toSquare TEXT NOT NULL,
-  color TEXT NOT NULL,
-  promotion TEXT,
-  PRIMARY KEY (gameId, moveIndex),
-  FOREIGN KEY (gameId) REFERENCES games(gameId)
+  lastActivityAt TEXT NOT NULL
 );
 ```
+
+No separate `moves` table — move history is encoded in `pgn`. The `Game.restore()` method reconstructs the full chess.js state from `pgn` (preferred) or `fen` (fallback).
 
 #### Indexes
 
 ```sql
-CREATE INDEX idx_games_status ON games(status);
-CREATE INDEX idx_games_history ON games(status, finishedAt);
-CREATE INDEX idx_games_white ON games(white);
-CREATE INDEX idx_games_black ON games(black);
+CREATE INDEX idx_game_status_created ON game_entity(status, createdAt);
+CREATE INDEX idx_game_status_activity ON game_entity(status, lastActivityAt);
+CREATE INDEX idx_game_room_status ON game_entity(roomId, status);
 ```
+
+#### Id Architecture
+
+| Field             | Purpose                                                               | Unique?                                         |
+| ----------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
+| `id` (UUID)       | Internal PK, aggregate identity, survives roundtrips via `GameMapper` | Yes (PK)                                        |
+| `roomId` (8-char) | Human-readable code for sharing/joining                               | No (non-unique, collision handled at app level) |
+
+Two IDs because:
+
+- UUID guarantees no PK collision
+- `roomId` is the user-facing identifier; keep it short and typable
+- `findOneBy({ roomId })` returns one game — status differentiates if a rare collision occurs
+
+#### Domain Enums
+
+```typescript
+export enum GameStatus {
+  Waiting = 'waiting',
+  Active = 'active',
+  Finished = 'finished',
+}
+export enum GameResult {
+  Checkmate = 'checkmate',
+  Stalemate = 'stalemate',
+  Draw = 'draw',
+  Resignation = 'resignation',
+  Timeout = 'timeout',
+}
+export enum PlayerColor {
+  White = 'white',
+  Black = 'black',
+}
+```
+
+Used across all layers: domain aggregate `GameProps`, TypeORM entity, REST/webSocket DTOs, and the `GameMapper`.
 
 #### Field Naming Convention
 
@@ -710,190 +764,141 @@ The database service layer maps between `from`/`to` (TypeScript) and `fromSquare
 | **ACID**                | Transactions ensure move + game state update are atomic.                              |
 | **Deployment**          | One file (`chess.db`). Copy it to back up everything.                                 |
 
-#### Operations
-
-```typescript
-import Database from 'better-sqlite3';
-const db = new Database('chess.db');
-
-// Create game
-db.prepare(
-  `INSERT INTO games (gameId, white, fen, status, createdAt, lastActivityAt)
-  VALUES (?, ?, ?, 'waiting', ?, ?)`,
-).run(gameId, nickname, START_FEN, new Date().toISOString(), new Date().toISOString());
-
-// Join game
-db.prepare(
-  `UPDATE games SET black = ?, status = 'active', lastActivityAt = ? WHERE gameId = ?`,
-).run(nickname, new Date().toISOString(), gameId);
-
-// Record move (within transaction)
-const recordMove = db.transaction((gameId: string, move: MoveRecord, fen: string, pgn: string) => {
-  db.prepare(
-    `INSERT INTO moves (gameId, moveIndex, san, fromSquare, toSquare, color, promotion)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(gameId, move.index, move.san, move.from, move.to, move.color, move.promotion);
-  db.prepare(
-    `UPDATE games SET fen = ?, pgn = ?, moveCount = moveCount + 1, lastActivityAt = ? WHERE gameId = ?`,
-  ).run(fen, pgn, new Date().toISOString(), gameId);
-});
-
-// Game over
-db.prepare(
-  `UPDATE games SET status = 'finished', result = ?, winner = ?, finishedAt = ?, lastActivityAt = ?
-  WHERE gameId = ?`,
-).run(result, winner, new Date().toISOString(), new Date().toISOString(), gameId);
-
-// Lobby (waiting games)
-const lobby = db
-  .prepare(`SELECT gameId, white, createdAt FROM games WHERE status = 'waiting'`)
-  .all();
-
-// Crash recovery
-const activeGames = db.prepare(`SELECT * FROM games WHERE status != 'finished'`).all();
-```
-
 ### Game Over Flow
 
+Game over is handled by the aggregate inside `move()` / `respondToDraw()` / `resign()` — sets `status = Finished`, `result`, `winner`, `finishedAt`. The service persists via `GameMapper.toPersistence()`. No separate cleanup — the gateway emits `game_over` to the room.
+
 ```typescript
-function handleGameOver(gameId: string, result: string, winner: string | null) {
-  // Single atomic update — no migration needed
-  db.prepare(
-    `UPDATE games SET status = 'finished', result = ?, winner = ?, finishedAt = ?, lastActivityAt = ?
-    WHERE gameId = ?`,
-  ).run(result, winner, new Date().toISOString(), new Date().toISOString(), gameId);
-
-  // Notify players
-  broadcastToRoom(gameId, { type: 'game_over', result, winner });
-
-  // Cleanup in-memory state
-  gameSockets.get(gameId)?.forEach((s) => {
-    socketToGame.delete(s);
-    s.leave(gameId);
-  });
-  gameSockets.delete(gameId);
-  chessInstances.delete(gameId);
-  pendingDrawOffers.delete(gameId);
-  for (const [token, data] of tokenToPlayer) {
-    if (data.gameId === gameId) tokenToPlayer.delete(token);
+// Inside Game.move():
+if (this.props.chessBoard.isGameOver()) {
+  this.props.status = GameStatus.Finished;
+  this.props.finishedAt = new Date().toISOString();
+  if (this.props.chessBoard.isCheckmate()) {
+    this.props.result = GameResult.Checkmate;
+    // The side that just moved delivered checkmate.
+    // chessBoard.turn() is the loser (no legal moves remain).
+    this.props.winner =
+      this.props.chessBoard.turn() === 'w' ? PlayerColor.Black : PlayerColor.White;
+  } else if (this.props.chessBoard.isStalemate()) {
+    this.props.result = GameResult.Stalemate;
+    this.props.winner = null;
+  } else {
+    this.props.result = GameResult.Draw;
+    this.props.winner = null;
   }
 }
 ```
 
-### In-Memory Structures
+### Crash Recovery
 
-SQLite stores persistent state. WebSocket connections and chess.js instances remain in memory (they can't be serialized to disk).
-
-```typescript
-// chess.js instances — rebuilt from FEN on server restart
-const chessInstances = new Map<string, Chess>();
-
-// WebSocket routing — unavoidable in-memory state
-const socketToGame = new Map<Socket, string>();
-const gameSockets = new Map<string, Socket[]>();
-
-// Pending draw offers — ephemeral state, not persisted
-const pendingDrawOffers = new Map<string, { offeredBy: string; offeredAt: number }>();
-
-// Token → player mapping — for destructive operation auth
-const tokenToPlayer = new Map<string, { gameId: string; nickname: string; color: string }>();
-```
-
-#### Crash Recovery Flow
-
-```
-Server restarts →
-  1. Query: SELECT * FROM games WHERE status != 'finished'
-  2. For each active game:
-     a. Create new Chess instance
-     b. If game.pgn exists: chess.loadPgn(game.pgn)
-        Else (waiting game, no moves): chess.load(game.fen)
-     c. Store in chessInstances map
-  3. Players reconnect via WebSocket → server sends state_sync with FEN
-  4. Waiting games (status = 'waiting') remain in lobby until joined
-```
-
-Note: `pendingDrawOffers` is purely in-memory and is lost on server restart. This is acceptable for a TFM — server restarts should be rare.
+No manual recovery needed. TypeORM's `synchronize: true` creates tables on startup. Each request loads the aggregate from DB (`GameMapper.toDomain`) → mutates → saves. No long-lived in-memory state to rebuild.
 
 ### NestJS Module Structure
 
 ```
 src/
-├── games/
-│   ├── games.module.ts
-│   ├── games.controller.ts      # REST endpoints
-│   ├── games.service.ts         # Game logic, room management, SQLite queries
-│   ├── games.gateway.ts         # WebSocket gateway
-│   └── dto/
-│       ├── create-game.dto.ts
-│       └── join-game.dto.ts
-├── database/
-│   ├── database.module.ts
-│   └── database.service.ts      # SQLite connection, schema init, crash recovery
-└── common/
-    └── interfaces/
-        └── game.interfaces.ts   # Shared types
+├── domain/
+│   ├── aggregates/
+│   │   ├── Game.ts              # AggregateRoot — game lifecycle, move validation
+│   │   └── Player.ts            # AggregateRoot — player name validation
+│   ├── entity/
+│   │   └── GameEntity.ts        # TypeORM entity (DB schema)
+│   └── interfaces/
+│       └── game.interfaces.ts   # GameState, MoveResult, GameRestoreParams, MoveRecord
+├── application/
+│   └── service/
+│       ├── IGameService.ts      # Interface — all game operations
+│       ├── Chess.service.ts     # TypeORMGameService — implementation
+│       └── GameMapper.ts        # GameEntity ↔ Game aggregate (toDomain / toPersistence)
+├── infrastructure/
+│   └── config/
+│       └── database.module.ts   # TypeORM + better-sqlite3 setup
+├── presentation/
+│   ├── controllers/
+│   │   └── app.controller.ts    # REST endpoints (planned)
+│   ├── dto/                     # Request/response shapes (planned)
+│   └── gateways/                # WebSocket gateway (planned)
+└── shared/
+    ├── ddd.ts                   # Entity<T>, AggregateRoot<T>, UniqueEntityID
+    ├── domainError.ts           # DomainError, GameError, GameNotFound, etc.
+    ├── either.ts                # Either<L, A> monad for error handling
+    └── enums.ts                 # GameStatus, GameResult, PlayerColor
 ```
+
+#### DDD Layering
+
+```
+HTTP / WebSocket
+    │
+    ▼
+Controller / Gateway  ── calls ──►  IGameService (interface)
+                                        │
+                                        ▼
+                                  TypeORMGameService
+                                        │
+                          ┌─────────────┼─────────────┐
+                          ▼             ▼             ▼
+                      GameMapper   GameRepository   Game Aggregate
+                      (mapping)    (TypeORM)        (domain logic)
+```
+
+**Service pattern** (all methods follow the same 3-step flow):
+
+```typescript
+async makeMove(...): Promise<Either<DomainError, MoveResult>> {
+  // 1. Load aggregate from DB
+  const loaded = await this.loadGame(roomId);
+  if (loaded.isLeft()) return left(loaded.value);
+
+  // 2. Call domain method (validates, mutates in-memory)
+  const result = loaded.value.move(playerId, from, to, promotion);
+  if (result.isLeft()) return left(result.value);
+
+  // 3. Persist updated state
+  await this.gameRepository.save(GameMapper.toPersistence(loaded.value));
+  return right(result.value);
+}
+```
+
+**Future: Transactional wrapper** — wrap read→mutate→save in `dataSource.transaction()` so DB failures don't leave aggregate dirty. Discussed, deferred to later iteration.
+
+**GameMapper** — single source of truth for `GameEntity ↔ Game` conversion:
+
+```typescript
+// DB → domain
+GameMapper.toDomain(entity); // calls Game.restore() with stored data
+
+// Domain → DB
+GameMapper.toPersistence(game); // extracts state into Partial<GameEntity>
+```
+
+### In-Memory Structures
+
+SQLite stores persistent state. The `Game` aggregate and chess.js instance are rebuilt from DB on every request (via `GameMapper.toDomain`). No long-lived in-memory state — each request loads → mutates → saves. Draw offers survive in the aggregate's `pendingDrawOffer` field and are persisted on every action.
+
+Player tokens for destructive operations are planned but not yet implemented.
 
 ### Key Rules
 
-1. **Server is authoritative.** The server's `chess.js` instance is the single source of truth. Client chess instances are for optimistic UI only.
-2. **Never trust the client.** All move validation happens server-side.
-3. **Turn enforcement.** Only accept moves from the player whose turn it is.
-4. **SQLite for everything.** Active games and history share the same database. Game over is a status update, not a migration.
-5. **Atomic moves.** Each move is wrapped in a SQLite transaction (INSERT move + UPDATE game state). No partial writes.
-6. **Crash recovery.** On startup, rebuild all in-memory state (chess.js instances, socket maps) from SQLite. Games with `status != 'finished'` are restored.
-7. **Reconnection grace period.** If a player disconnects, the game persists in SQLite. Opponent sees "waiting for reconnection" with a configurable timeout before forfeit.
+1. **Server is authoritative.** The server's `Game` aggregate (backed by chess.js) is the single source of truth. Client chess instances are for optimistic UI only.
+2. **Never trust the client.** All move validation happens server-side via `Game.move()`.
+3. **Turn enforcement.** The aggregate checks `player.color !== chessBoard.turn()` before each move.
+4. **SQLite for everything.** Active and finished games share the same database. Game over is a status update, not a migration.
+5. **Stateless service.** No long-lived in-memory state. Each request loads → mutates → saves via `GameMapper`.
+6. **Player identity.** UUIDs survive DB roundtrips via `whitePlayerId`/`blackPlayerId`. Reconnection matches by UUID.
+7. **Future: Transactions.** Move → save should be wrapped in `dataSource.transaction()` for atomicity.
 
 ### Authentication
 
-For a TFM, full user registration is out of scope. Instead, use a lightweight token system for destructive operations:
+For a TFM, full user registration is out of scope. A lightweight token system is planned for destructive operations:
 
-**Nickname** — used for:
+**PlayerId (UUID)** — generated on game creation/join, stored in `whitePlayerId`/`blackPlayerId`. Used for:
 
-- WebSocket connection (`?gameId={id}&nickname={name}`)
-- Moves, draw offers, draw responses
-- Reconnection (server matches nickname to existing player slot)
+- WebSocket reconnection (match by UUID)
+- Move validation (`Game.findPlayerById`)
+- All game actions (move, draw, resign)
 
-**Token** — used for destructive operations:
+**Token** — planned for destructive operations:
 
 - `DELETE /games/{id}` (cancel waiting game)
 - `POST /games/{id}/resign` (forfeit game)
-
-#### Token Flow
-
-1. **Generate token** on `POST /games` and `POST /games/{id}/join`:
-
-   ```typescript
-   import { nanoid } from 'nanoid';
-   const playerToken = nanoid(16);
-   ```
-
-2. **Return token** in response:
-
-   ```json
-   {
-     "gameId": "abc123",
-     "color": "white",
-     "token": "V1StGXR8_Z5jdHi6B"
-   }
-   ```
-
-3. **Client stores token** (e.g., in memory or sessionStorage) and sends it for destructive operations:
-
-   ```json
-   // DELETE /games/{id}
-   { "nickname": "Alice", "token": "V1StGXR8_Z5jdHi6B" }
-
-   // POST /games/{id}/resign
-   { "nickname": "Alice", "token": "V1StGXR8_Z5jdHi6B" }
-   ```
-
-4. **Server validates** token matches the player before executing destructive action.
-
-5. **Store token → player mapping** in memory:
-   ```typescript
-   const tokenToPlayer = new Map<string, { gameId: string; nickname: string; color: string }>();
-   ```
-
-This prevents impersonation for game-ending actions while keeping reconnection simple (nickname-based).

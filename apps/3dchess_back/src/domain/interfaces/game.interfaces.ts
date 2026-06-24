@@ -58,3 +58,10 @@ export interface MoveResult {
   draw: boolean;
   gameOver: boolean;
 }
+
+export interface PaginatedGames {
+  items: GameState[];
+  total: number;
+  limit: number;
+  offset: number;
+}

@@ -166,6 +166,7 @@ export class Game extends AggregateRoot<GameProps> {
       return left(GameError.create('Illegal move'));
     }
 
+    //propuesta empate rechazado
     this.props.pendingDrawOffer = undefined;
     this.props.lastActivityAt = new Date().toISOString();
 
@@ -218,7 +219,7 @@ export class Game extends AggregateRoot<GameProps> {
       return left(GameError.create('Draw offer already pending'));
     }
 
-    this.props.pendingDrawOffer = { offeredBy: player.name, offeredAt: Date.now() };
+    this.props.pendingDrawOffer = { offeredBy: player.id.value, offeredAt: Date.now() };
     this.props.lastActivityAt = new Date().toISOString();
     return right(this);
   }
@@ -233,7 +234,7 @@ export class Game extends AggregateRoot<GameProps> {
       return left(GameError.create('Not a player in this game'));
     }
 
-    if (player.name === this.props.pendingDrawOffer.offeredBy) {
+    if (player.id.value === this.props.pendingDrawOffer.offeredBy) {
       return left(GameError.create('Cannot respond to your own draw offer'));
     }
 
