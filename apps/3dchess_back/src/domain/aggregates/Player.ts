@@ -1,10 +1,11 @@
 import { AggregateRoot, UniqueEntityID } from 'src/shared/ddd';
 import { PlayerValidationError } from 'src/shared/domainError';
 import { Either, left, right } from 'src/shared/either';
+import { PlayerColor } from 'src/shared/enums';
 
 export interface PlayerProps {
   name: string;
-  color: 'w' | 'b';
+  color: PlayerColor;
 }
 
 const RESERVED_NAMES = ['admin', 'root', 'sysadmin', 'support', 'moderator', 'null'];
@@ -19,13 +20,13 @@ export class Player extends AggregateRoot<PlayerProps> {
     return this.props.name;
   }
 
-  get color(): 'w' | 'b' {
+  get color(): PlayerColor {
     return this.props.color;
   }
 
   static create(
     name: string,
-    color: 'w' | 'b',
+    color: PlayerColor,
     id?: UniqueEntityID,
   ): Either<PlayerValidationError, Player> {
     const trimmedName = name.trim();

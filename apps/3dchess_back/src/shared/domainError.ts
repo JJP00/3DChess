@@ -53,3 +53,19 @@ export class GameError implements DomainError {
     return new GameError(msg);
   }
 }
+
+export class GameNotFound implements DomainError {
+  private _msg: string;
+
+  private constructor(msg: string) {
+    this._msg = msg;
+  }
+
+  get errorMessage() {
+    return this._msg;
+  }
+
+  public static create(roomID: string): GameNotFound {
+    return new GameNotFound(`roomId: ${roomID} not found, try another ID.`);
+  }
+}

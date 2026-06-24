@@ -3,6 +3,7 @@ import { Player } from './Player';
 import { AggregateRoot, UniqueEntityID } from 'src/shared/ddd';
 import { Either, left, right } from 'src/shared/either';
 import { DomainError, GameError } from 'src/shared/domainError';
+import { GameStatus, GameResult, PlayerColor } from 'src/shared/enums';
 import { customAlphabet } from 'nanoid';
 import type {
   MoveRecord,
@@ -20,10 +21,10 @@ export interface GameProps {
   whitePlayer: Player;
   blackPlayer?: Player;
   chessBoard: Chess;
-  status: 'waiting' | 'active' | 'finished';
+  status: GameStatus;
   pendingDrawOffer?: { offeredBy: string; offeredAt: number };
-  result?: 'checkmate' | 'stalemate' | 'draw' | 'resignation' | 'timeout';
-  winner?: 'white' | 'black' | null;
+  result?: GameResult;
+  winner?: PlayerColor | null;
 }
 
 export class Game extends AggregateRoot<GameProps> {
@@ -34,12 +35,12 @@ export class Game extends AggregateRoot<GameProps> {
   }
 
   static create(whitePlayerName: string, id?: UniqueEntityID): Either<DomainError, Game> {
-    const whitePlayerRes = Player.create(whitePlayerName, 'w');
+    const whitePlayerRes = Player.create(whitePlayerName, PlayerColor.White);
     if (whitePlayerRes.isLeft()) {
       return left(whitePlayerRes.value);
     }
     const chessBoard = new Chess();
-    const status = 'waiting';
+    const status = GameStatus.Waiting;
     const roomId = this.generateRoomCode();
     const now = new Date().toISOString();
 
@@ -70,15 +71,23 @@ export class Game extends AggregateRoot<GameProps> {
     } else {
       chessBoard.load(params.fen);
     }
+    const whitePlayerRes = Player.create(
+      params.whitePlayerName,
+      PlayerColor.White,
+      UniqueEntityID.create(params.whitePlayerId),
+    );
 
-    const whitePlayerRes = Player.create(params.whitePlayerName, 'w');
     if (whitePlayerRes.isLeft()) {
       return left(whitePlayerRes.value);
     }
 
     let blackPlayer: Player | undefined;
     if (params.blackPlayerName) {
-      const blackPlayerRes = Player.create(params.blackPlayerName, 'b');
+      const blackPlayerRes = Player.create(
+        params.blackPlayerName,
+        PlayerColor.Black,
+        UniqueEntityID.create(params.blackPlayerId),
+      );
       if (blackPlayerRes.isLeft()) {
         return left(blackPlayerRes.value);
       }
@@ -112,16 +121,16 @@ export class Game extends AggregateRoot<GameProps> {
   }
 
   join(blackPlayerName: string): Either<DomainError, Game> {
-    if (this.props.status !== 'waiting') {
+    if (this.props.status !== GameStatus.Waiting) {
       return left(GameError.create('Game is not waiting for an opponent'));
     }
 
-    const blackPlayerRes = Player.create(blackPlayerName, 'b');
+    const blackPlayerRes = Player.create(blackPlayerName, PlayerColor.Black);
     if (blackPlayerRes.isLeft()) {
       return left(blackPlayerRes.value);
     }
     this.props.blackPlayer = blackPlayerRes.value;
-    this.props.status = 'active';
+    this.props.status = GameStatus.Active;
     this.props.date = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
     this.props.lastActivityAt = new Date().toISOString();
 
@@ -137,7 +146,7 @@ export class Game extends AggregateRoot<GameProps> {
     to: string,
     promotion?: string,
   ): Either<GameError, MoveResult> {
-    if (this.props.status !== 'active') {
+    if (this.props.status !== GameStatus.Active) {
       return left(GameError.create('Game is not active'));
     }
 
@@ -146,7 +155,7 @@ export class Game extends AggregateRoot<GameProps> {
       return left(GameError.create('Not a player in this game'));
     }
 
-    if (player.color !== this.props.chessBoard.turn()) {
+    if (player.color !== this.toPlayerColor(this.props.chessBoard.turn())) {
       return left(GameError.create('Not your turn'));
     }
 
@@ -160,13 +169,13 @@ export class Game extends AggregateRoot<GameProps> {
     this.props.pendingDrawOffer = undefined;
     this.props.lastActivityAt = new Date().toISOString();
 
-    const turnColor = this.props.chessBoard.turn() === 'w' ? 'white' : 'black';
+    const turnColor = this.toPlayerColor(this.props.chessBoard.turn());
 
     const moveResult: MoveResult = {
       san: chessMove.san,
       from: chessMove.from,
       to: chessMove.to,
-      color: chessMove.color,
+      color: this.toPlayerColor(chessMove.color),
       fen: this.props.chessBoard.fen(),
       turn: turnColor,
       check: this.props.chessBoard.isCheck(),
@@ -177,16 +186,17 @@ export class Game extends AggregateRoot<GameProps> {
     };
 
     if (this.props.chessBoard.isGameOver()) {
-      this.props.status = 'finished';
+      this.props.status = GameStatus.Finished;
       this.props.finishedAt = new Date().toISOString();
       if (this.props.chessBoard.isCheckmate()) {
-        this.props.result = 'checkmate';
-        this.props.winner = this.props.chessBoard.turn() === 'w' ? 'black' : 'white';
+        this.props.result = GameResult.Checkmate;
+        this.props.winner =
+          this.props.chessBoard.turn() === 'w' ? PlayerColor.Black : PlayerColor.White;
       } else if (this.props.chessBoard.isStalemate()) {
-        this.props.result = 'stalemate';
+        this.props.result = GameResult.Stalemate;
         this.props.winner = null;
       } else {
-        this.props.result = 'draw';
+        this.props.result = GameResult.Draw;
         this.props.winner = null;
       }
     }
@@ -195,7 +205,7 @@ export class Game extends AggregateRoot<GameProps> {
   }
 
   offerDraw(playerId: string): Either<GameError, Game> {
-    if (this.props.status !== 'active' || !this.props.blackPlayer) {
+    if (this.props.status !== GameStatus.Active || !this.props.blackPlayer) {
       return left(GameError.create('Cannot offer draw \u2014 waiting for opponent'));
     }
 
@@ -233,8 +243,8 @@ export class Game extends AggregateRoot<GameProps> {
       return right(this);
     }
 
-    this.props.status = 'finished';
-    this.props.result = 'draw';
+    this.props.status = GameStatus.Finished;
+    this.props.result = GameResult.Draw;
     this.props.winner = null;
     this.props.pendingDrawOffer = undefined;
     this.props.finishedAt = new Date().toISOString();
@@ -243,7 +253,7 @@ export class Game extends AggregateRoot<GameProps> {
   }
 
   resign(playerId: string): Either<GameError, Game> {
-    if (this.props.status !== 'active') {
+    if (this.props.status !== GameStatus.Active) {
       return left(GameError.create('Game is not active'));
     }
 
@@ -252,10 +262,11 @@ export class Game extends AggregateRoot<GameProps> {
       return left(GameError.create('Not a player in this game'));
     }
 
-    const opponentColor = player.color === 'w' ? 'black' : 'white';
+    const opponentColor =
+      player.color === PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
 
-    this.props.status = 'finished';
-    this.props.result = 'resignation';
+    this.props.status = GameStatus.Finished;
+    this.props.result = GameResult.Resignation;
     this.props.winner = opponentColor;
     this.props.pendingDrawOffer = undefined;
     this.props.finishedAt = new Date().toISOString();
@@ -264,7 +275,7 @@ export class Game extends AggregateRoot<GameProps> {
   }
 
   getState(): GameState {
-    const turn = this.props.chessBoard.turn() === 'w' ? 'white' : 'black';
+    const turn = this.toPlayerColor(this.props.chessBoard.turn());
     return {
       gameId: this.props.roomId,
       fen: this.props.chessBoard.fen(),
@@ -297,7 +308,7 @@ export class Game extends AggregateRoot<GameProps> {
         san: move.san,
         from: move.from,
         to: move.to,
-        color: move.color,
+        color: this.toPlayerColor(move.color),
       };
       if (move.promotion) {
         record.promotion = move.promotion;
@@ -307,9 +318,69 @@ export class Game extends AggregateRoot<GameProps> {
     return { moves, pgn: this.props.chessBoard.pgn() };
   }
 
+  get roomId(): string {
+    return this.props.roomId;
+  }
+
+  get whitePlayerName(): string {
+    return this.props.whitePlayer.name;
+  }
+
+  get whitePlayerId(): string {
+    return this.props.whitePlayer.id.value;
+  }
+
+  get blackPlayerName(): string | undefined {
+    return this.props.blackPlayer?.name;
+  }
+
+  get blackPlayerId(): string | undefined {
+    return this.props.blackPlayer?.id.value;
+  }
+
+  get status(): GameStatus {
+    return this.props.status;
+  }
+
+  get result(): GameResult | undefined {
+    return this.props.result;
+  }
+
+  get winner(): PlayerColor | null | undefined {
+    return this.props.winner;
+  }
+
+  get createdAt(): string {
+    return this.props.createdAt;
+  }
+
+  get finishedAt(): string | undefined {
+    return this.props.finishedAt;
+  }
+
+  get lastActivityAt(): string {
+    return this.props.lastActivityAt;
+  }
+
+  get date(): string | undefined {
+    return this.props.date;
+  }
+
+  get fen(): string {
+    return this.props.chessBoard.fen();
+  }
+
+  get pgn(): string {
+    return this.props.chessBoard.pgn();
+  }
+
   private findPlayerById(playerId: string): Player | undefined {
     if (this.props.whitePlayer.id.value === playerId) return this.props.whitePlayer;
     if (this.props.blackPlayer?.id.value === playerId) return this.props.blackPlayer;
     return undefined;
+  }
+
+  private toPlayerColor(chessColor: 'w' | 'b'): PlayerColor {
+    return chessColor === 'w' ? PlayerColor.White : PlayerColor.Black;
   }
 }

@@ -2,7 +2,7 @@ import type { Either } from 'src/shared/either';
 import type { DomainError } from 'src/shared/domainError';
 import type { GameState, MoveResult, MoveRecord } from 'src/domain/interfaces/game.interfaces';
 
-export interface GameService {
+export interface IGameService {
   createGame(whitePlayerName: string): Promise<Either<DomainError, GameState>>;
   joinGame(roomId: string, blackPlayerName: string): Promise<Either<DomainError, GameState>>;
   makeMove(

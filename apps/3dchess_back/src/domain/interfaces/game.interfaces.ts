@@ -1,20 +1,24 @@
+import { GameStatus, GameResult, PlayerColor } from 'src/shared/enums';
+
 export interface MoveRecord {
   san: string;
   from: string;
   to: string;
-  color: 'w' | 'b';
+  color: PlayerColor;
   promotion?: string;
 }
 
 export interface GameRestoreParams {
   gameId: string;
   whitePlayerName: string;
+  whitePlayerId: string;
   blackPlayerName?: string;
+  blackPlayerId?: string;
   fen: string;
   pgn?: string;
-  status: 'waiting' | 'active' | 'finished';
-  result?: 'checkmate' | 'stalemate' | 'draw' | 'resignation' | 'timeout';
-  winner?: 'white' | 'black' | null;
+  status: GameStatus;
+  result?: GameResult;
+  winner?: PlayerColor | null;
   createdAt: string;
   finishedAt?: string;
   lastActivityAt: string;
@@ -23,7 +27,7 @@ export interface GameRestoreParams {
 export interface GameState {
   gameId: string;
   fen: string;
-  turn: 'white' | 'black';
+  turn: PlayerColor;
   players: { white: string; black?: string };
   check: boolean;
   checkmate: boolean;
@@ -32,9 +36,9 @@ export interface GameState {
   gameOver: boolean;
   moveCount: number;
   pendingDrawOffer: { offeredBy: string; offeredAt: number } | null;
-  status: 'waiting' | 'active' | 'finished';
+  status: GameStatus;
   result?: string;
-  winner?: 'white' | 'black' | null;
+  winner?: PlayerColor | null;
   date?: string;
   createdAt: string;
   finishedAt?: string;
@@ -45,9 +49,9 @@ export interface MoveResult {
   san: string;
   from: string;
   to: string;
-  color: 'w' | 'b';
+  color: PlayerColor;
   fen: string;
-  turn: 'white' | 'black';
+  turn: PlayerColor;
   check: boolean;
   checkmate: boolean;
   stalemate: boolean;

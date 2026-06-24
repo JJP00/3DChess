@@ -1,4 +1,5 @@
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { GameStatus, GameResult, PlayerColor } from 'src/shared/enums';
 
 @Index(['status', 'createdAt'])
 @Index(['status', 'lastActivityAt'])
@@ -14,8 +15,14 @@ export class GameEntity {
   @Column({ nullable: false })
   whitePlayer: string;
 
+  @Column({ nullable: false })
+  whitePlayerId: string;
+
   @Column({ nullable: true })
   blackPlayer: string;
+
+  @Column({ nullable: true })
+  blackPlayerId: string;
 
   @Column({ nullable: false, default: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' })
   fen: string;
@@ -23,14 +30,14 @@ export class GameEntity {
   @Column({ nullable: true })
   pgn: string;
 
-  @Column({ default: 'waiting' })
-  status: string;
+  @Column({ default: GameStatus.Waiting })
+  status: GameStatus;
 
   @Column({ nullable: true })
-  result: string;
+  result: GameResult;
 
   @Column({ nullable: true })
-  winner: string;
+  winner: PlayerColor;
 
   @Column()
   createdAt: string;
