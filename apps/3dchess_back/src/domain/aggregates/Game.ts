@@ -120,6 +120,20 @@ export class Game extends AggregateRoot<GameProps> {
     );
   }
 
+  leave(playerId: string): Either<GameError, Game> {
+    if (this.props.status !== GameStatus.Waiting) {
+      return left(GameError.create('Only games waiting for an opponent can be left'));
+    }
+
+    if (playerId !== this.props.whitePlayer.id.value) {
+      return left(
+        GameError.create('Only the game creator (white) can leave before the game starts'),
+      );
+    }
+
+    return right(this);
+  }
+
   join(blackPlayerName: string): Either<DomainError, Game> {
     if (this.props.status !== GameStatus.Waiting) {
       return left(GameError.create('Game is not waiting for an opponent'));
@@ -284,6 +298,10 @@ export class Game extends AggregateRoot<GameProps> {
       players: {
         white: this.props.whitePlayer.name,
         black: this.props.blackPlayer?.name,
+      },
+      playersId: {
+        white: this.props.whitePlayer.id.value,
+        black: this.props.blackPlayer?.id.value,
       },
       check: this.props.chessBoard.isCheck(),
       checkmate: this.props.chessBoard.isCheckmate(),

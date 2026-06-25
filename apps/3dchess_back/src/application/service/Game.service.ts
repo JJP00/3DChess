@@ -42,6 +42,19 @@ export class GameService implements IGameService {
     return right(game.getState());
   }
 
+  async leaveGame(roomId: string, playerId: string): Promise<Either<DomainError, void>> {
+    const loaded = await this.loadGame(roomId);
+    if (loaded.isLeft()) return left(loaded.value);
+
+    const game = loaded.value;
+    const leaveResult = game.leave(playerId);
+    if (leaveResult.isLeft()) return left(leaveResult.value);
+
+    const deleteResult = await this.gameRepository.delete(roomId);
+    if (deleteResult.isLeft()) return left(deleteResult.value);
+    return right(undefined);
+  }
+
   async makeMove(
     roomId: string,
     playerId: string,

@@ -29,6 +29,7 @@ export interface GameState {
   fen: string;
   turn: PlayerColor;
   players: { white: string; black?: string };
+  playersId: { white: string; black?: string };
   check: boolean;
   checkmate: boolean;
   stalemate: boolean;

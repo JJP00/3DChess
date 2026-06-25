@@ -85,3 +85,19 @@ export class InvalidGameStatus implements DomainError {
     return new InvalidGameStatus(status);
   }
 }
+
+export class RepositoryError implements DomainError {
+  private _status: string;
+
+  private constructor(status: string) {
+    this._status = status;
+  }
+
+  get errorMessage() {
+    return `Invalid game status: ${this._status}`;
+  }
+
+  public static create(status: string): RepositoryError {
+    return new RepositoryError(status);
+  }
+}

@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './presentation/controllers/app.controller';
+import { GameController } from './presentation/controllers/Game.controller';
 import { AppService } from './application/service/app.service';
 import { GameService } from './application/service/Game.service';
+import { IGameService } from './application/service/IGameService';
 import { DatabaseModule } from './infrastructure/config/database.module';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 
 @Module({
   imports: [DatabaseModule, PersistenceModule],
-  controllers: [AppController],
-  providers: [AppService, GameService],
+  controllers: [AppController, GameController],
+  providers: [AppService, { provide: IGameService, useClass: GameService }],
 })
 export class AppModule {}

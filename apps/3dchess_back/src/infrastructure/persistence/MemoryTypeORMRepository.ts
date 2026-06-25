@@ -7,7 +7,7 @@ import { GameMapper } from './GameMapper';
 import { IGameRepository } from 'src/domain/repository/IGameRepository';
 import { GameStatus } from 'src/shared/enums';
 import { Either, left, right } from 'src/shared/either';
-import { UnexpectedError } from 'src/shared/domainError';
+import { RepositoryError } from 'src/shared/domainError';
 
 const HYDRATE_LIMIT = 20;
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
@@ -39,7 +39,7 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
     }
   }
 
-  async hydrateOnStartup(): Promise<Either<UnexpectedError, number>> {
+  async hydrateOnStartup(): Promise<Either<RepositoryError, number>> {
     try {
       const entities = await this.gameRepository.find({
         where: [{ status: GameStatus.Waiting }, { status: GameStatus.Active }],
@@ -61,7 +61,7 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
       this.logger.log(`Hydrated ${count} recent game(s) into memory cache`);
       return right(count);
     } catch (err) {
-      return left(UnexpectedError.create(err));
+      return left(RepositoryError.create(err));
     }
   }
 
@@ -84,7 +84,7 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
     }
   }
 
-  async findByRoomId(roomId: string): Promise<Either<UnexpectedError, Game | null>> {
+  async findByRoomId(roomId: string): Promise<Either<RepositoryError, Game | null>> {
     const cached = this.cache.get(roomId);
     if (cached) return right(cached);
 
@@ -104,11 +104,11 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
       }
       return right(game);
     } catch (err) {
-      return left(UnexpectedError.create(err));
+      return left(RepositoryError.create(err));
     }
   }
 
-  async save(game: Game): Promise<Either<UnexpectedError, undefined>> {
+  async save(game: Game): Promise<Either<RepositoryError, undefined>> {
     this.cache.set(game.roomId, game);
     try {
       await this.gameRepository.save(GameMapper.toPersistence(game));
@@ -119,7 +119,7 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
       return right(undefined);
     } catch (err) {
       this.cache.delete(game.roomId);
-      return left(UnexpectedError.create(err));
+      return left(RepositoryError.create(err));
     }
   }
 
@@ -127,7 +127,7 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
     status?: GameStatus,
     limit = 20,
     offset = 0,
-  ): Promise<Either<UnexpectedError, { games: Game[]; total: number }>> {
+  ): Promise<Either<RepositoryError, { games: Game[]; total: number }>> {
     try {
       const where = status ? { status } : undefined;
       const [entities, total] = await this.gameRepository.findAndCount({
@@ -150,11 +150,22 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
       }
       return right({ games, total });
     } catch (err) {
-      return left(UnexpectedError.create(err));
+      return left(RepositoryError.create(err));
     }
   }
 
   evict(game: Game): void {
     this.cache.delete(game.roomId);
+  }
+
+  async delete(roomId: string): Promise<Either<RepositoryError, undefined>> {
+    this.cache.delete(roomId);
+    try {
+      await this.gameRepository.delete({ roomId });
+      this.logger.debug(`Deleted game ${roomId} from memory and persistence`);
+      return right(undefined);
+    } catch (err) {
+      return left(RepositoryError.create(err));
+    }
   }
 }

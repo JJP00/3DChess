@@ -7,9 +7,12 @@ import type {
   PaginatedGames,
 } from 'src/domain/interfaces/game.interfaces';
 
+export const IGameService = Symbol('IGameService');
+
 export interface IGameService {
   createGame(whitePlayerName: string): Promise<Either<DomainError, GameState>>;
   joinGame(roomId: string, blackPlayerName: string): Promise<Either<DomainError, GameState>>;
+  leaveGame(roomId: string, playerId: string): Promise<Either<DomainError, void>>;
   makeMove(
     roomId: string,
     playerId: string,

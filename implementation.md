@@ -32,19 +32,19 @@
 
 ## Service Methods — Transport Mapping
 
-All gameplay logic lives in `IGameService`. Controllers and the gateway are thin adapters that call the same methods.
+All gameplay logic lives in `IGameService`. The service layer (`GameService`) is implemented; controllers and the gateway that expose it are still mostly planned.
 
-| Method                                             | REST | Socket.IO | Notes                                          |
-| -------------------------------------------------- | :--: | :-------: | ---------------------------------------------- |
-| `createGame(whitePlayerName)`                      |  ✓   |           | Returns `roomId` + `playerId`                  |
-| `joinGame(roomId, blackPlayerName)`                |  ✓   |           | Joins existing room, returns `playerId`        |
-| `makeMove(roomId, playerId, from, to, promotion?)` |      |     ✓     | Real-time with acknowledgement → `MoveResult`  |
-| `offerDraw(roomId, playerId)`                      |      |     ✓     | Real-time, broadcast to both players           |
-| `respondToDraw(roomId, playerId, accept)`          |      |     ✓     | Real-time, accept/decline                      |
-| `resign(roomId, playerId)`                         |      |     ✓     | Forfeit via WS (could also be REST with token) |
-| `getGameState(roomId)`                             |  ✓   |     ✓     | REST for initial load, WS for reconnection     |
-| `getGameHistory(roomId)`                           |  ✓   |           | REST only, not real-time                       |
-| `listGames(status?, limit?, offset?)`              |  ✓   |           | Lobby + history, paginated                     |
+| Method                                             | REST | Socket.IO | Status                 | Notes                                          |
+| -------------------------------------------------- | :--: | :-------: | ---------------------- | ---------------------------------------------- |
+| `createGame(whitePlayerName)`                      |  ✓   |           | Implemented in service | Returns `roomId` + `playerId`                  |
+| `joinGame(roomId, blackPlayerName)`                |  ✓   |           | Implemented in service | Joins existing room, returns `playerId`        |
+| `makeMove(roomId, playerId, from, to, promotion?)` |      |     ✓     | Implemented in service | Real-time with acknowledgement → `MoveResult`  |
+| `offerDraw(roomId, playerId)`                      |      |     ✓     | Implemented in service | Real-time, broadcast to both players           |
+| `respondToDraw(roomId, playerId, accept)`          |      |     ✓     | Implemented in service | Real-time, accept/decline                      |
+| `resign(roomId, playerId)`                         |      |     ✓     | Implemented in service | Forfeit via WS (could also be REST with token) |
+| `getGameState(roomId)`                             |  ✓   |     ✓     | Implemented in service | REST for initial load, WS for reconnection     |
+| `getGameHistory(roomId)`                           |  ✓   |           | Implemented in service | REST only, not real-time                       |
+| `listGames(status?, limit?, offset?)`              |  ✓   |           | Implemented in service | Lobby + history, paginated; `status` validated |
 
 ### Why this split?
 
@@ -52,11 +52,15 @@ All gameplay logic lives in `IGameService`. Controllers and the gateway are thin
 - **Socket.IO** for real-time gameplay (move, draw, resign) — acknowledgements give request/reply semantics over the persistent connection
 - **Both** for `getGameState` — REST serves the first page load; WS delivers `state_sync` on reconnect
 
+> **Note:** Only `GET /` is wired to a controller today. The `GameService` methods above are callable from tests or future controllers/gateways but are not yet exposed over HTTP or WebSocket.
+
 ---
 
 ## REST Endpoints
 
-### `POST /games` — Create a game
+> **Implementation status:** Only `GET /` is wired in `AppController`. All `/games/*` endpoints below are planned and rely on the already-implemented `GameService`.
+
+### `POST /games` — Create a game (planned)
 
 Creates a new game and assigns the creator as White.
 
@@ -81,7 +85,7 @@ Creates a new game and assigns the creator as White.
 
 ---
 
-### `GET /games` — List games (lobby/history)
+### `GET /games` — List games (lobby/history) (planned)
 
 Returns paginated games. Filter by status: `waiting` (lobby), `active` (in-progress), `finished` (history).
 
@@ -113,7 +117,7 @@ Returns paginated games. Filter by status: `waiting` (lobby), `active` (in-progr
 
 ---
 
-### `POST /games/{id}/join` — Join a game
+### `POST /games/{id}/join` — Join a game (planned)
 
 Assigns the joining player as Black.
 
@@ -143,7 +147,7 @@ Assigns the joining player as Black.
 
 ---
 
-### `GET /games/{id}/state` — Current game state
+### `GET /games/{id}/state` — Current game state (planned)
 
 Returns the full game state. Used for reconnection after page refresh or network loss.
 
@@ -174,7 +178,7 @@ Returns the full game state. Used for reconnection after page refresh or network
 
 ---
 
-### `GET /games/{id}/history` — Move history for a game
+### `GET /games/{id}/history` — Move history for a game (planned)
 
 Returns the ordered list of moves played in the game.
 
@@ -197,7 +201,7 @@ Returns the ordered list of moves played in the game.
 
 ---
 
-### `DELETE /games/{id}` — Cancel a waiting game
+### `DELETE /games/{id}` — Cancel a waiting game (planned)
 
 Cancels a game that hasn't started yet (status = 'waiting'). Only the creator can cancel.
 
@@ -247,7 +251,7 @@ for (const [token, data] of tokenToPlayer) {
 
 ---
 
-### `GET /games/history` — Past games
+### `GET /games/history` — Past games (planned)
 
 Convenience alias for `GET /games?status=finished`. Accepts the same `limit`/`offset` pagination parameters.
 
@@ -278,9 +282,9 @@ Convenience alias for `GET /games?status=finished`. Accepts the same `limit`/`of
 
 ---
 
-## WebSocket — Real-time Gameplay
+## WebSocket — Real-time Gameplay (planned)
 
-Uses **Socket.IO** (`@nestjs/platform-socket.io`) with **acknowledgements** (request/reply pattern). The gateway calls `IGameService` methods — same service as REST controllers.
+Planned to use **Socket.IO** (`@nestjs/platform-socket.io`) with **acknowledgements** (request/reply pattern). The gateway will call `IGameService` methods — same service as the future REST controllers. Not implemented yet.
 
 ```typescript
 @WebSocketGateway({
@@ -808,7 +812,7 @@ if (this.props.chessBoard.isGameOver()) {
 
 ### Crash Recovery
 
-No manual recovery needed. TypeORM's `synchronize: true` creates tables on startup. Each request loads the aggregate from DB (`GameMapper.toDomain`) → mutates → saves. No long-lived in-memory state to rebuild.
+No manual recovery needed. TypeORM's `synchronize: true` creates tables on startup, and `MemoryTypeORMRepository.hydrateOnStartup()` reloads recent waiting/active games into the in-memory cache. Each request loads the aggregate from DB or cache (`GameMapper.toDomain`) → mutates → saves.
 
 ### NestJS Module Structure
 
@@ -859,30 +863,34 @@ HTTP / WebSocket
     │
     ▼
 Controller / Gateway  ── calls ──►  IGameService (interface)
-                                        │
-                                        ▼
-                                  TypeORMGameService
-                                        │
-                          ┌─────────────┼─────────────┐
-                          ▼             ▼             ▼
-                      GameMapper   GameRepository   Game Aggregate
-                      (mapping)    (TypeORM)        (domain logic)
+                                         │
+                                         ▼
+                                   GameService
+                                         │
+                           ┌─────────────┼─────────────┐
+                           ▼             ▼             ▼
+                       GameMapper   IGameRepository   Game Aggregate
+                       (mapping)    (MemoryTypeORMRepository)
+                                      (TypeORM + in-memory cache)
 ```
 
 **Service pattern** (all methods follow the same 3-step flow):
 
 ```typescript
 async makeMove(...): Promise<Either<DomainError, MoveResult>> {
-  // 1. Load aggregate from DB
+  // 1. Load aggregate from DB (or cache)
   const loaded = await this.loadGame(roomId);
   if (loaded.isLeft()) return left(loaded.value);
 
+  const game = loaded.value;
+
   // 2. Call domain method (validates, mutates in-memory)
-  const result = loaded.value.move(playerId, from, to, promotion);
+  const result = game.move(playerId, from, to, promotion);
   if (result.isLeft()) return left(result.value);
 
-  // 3. Persist updated state
-  await this.gameRepository.save(GameMapper.toPersistence(loaded.value));
+  // 3. Persist updated state (write-through cache + DB)
+  const saveResult = await this.gameRepository.save(game);
+  if (saveResult.isLeft()) return left(saveResult.value);
   return right(result.value);
 }
 ```
@@ -901,7 +909,13 @@ GameMapper.toPersistence(game); // extracts state into Partial<GameEntity>
 
 ### In-Memory Structures
 
-SQLite stores persistent state. The `Game` aggregate and chess.js instance are rebuilt from DB on every request (via `GameMapper.toDomain`). No long-lived in-memory state — each request loads → mutates → saves. Draw offers survive in the aggregate's `pendingDrawOffer` field and are persisted on every action.
+SQLite stores persistent state. Active and waiting games are also cached in memory by `MemoryTypeORMRepository` to avoid repeated DB round-trips:
+
+- **Hydration:** on module init, the repository loads the most recent waiting/active games into a `Map<string, Game>`.
+- **Write-through:** `save()` writes to the DB and updates the cache; finished games are evicted immediately.
+- **Eviction:** a periodic sweep removes finished games and games idle for longer than `IDLE_TIMEOUT_MS` (10 minutes).
+
+The `Game` aggregate and chess.js instance are rebuilt from DB on cache miss (via `GameMapper.toDomain`). Draw offers survive in the aggregate's `pendingDrawOffer` field and are persisted on every action.
 
 Player tokens for destructive operations are planned but not yet implemented.
 
@@ -911,7 +925,7 @@ Player tokens for destructive operations are planned but not yet implemented.
 2. **Never trust the client.** All move validation happens server-side via `Game.move()`.
 3. **Turn enforcement.** The aggregate checks `player.color !== chessBoard.turn()` before each move.
 4. **SQLite for everything.** Active and finished games share the same database. Game over is a status update, not a migration.
-5. **Stateless service.** No long-lived in-memory state. Each request loads → mutates → saves via `GameMapper`.
+5. **Service with in-memory cache.** `MemoryTypeORMRepository` keeps recent active/waiting games in memory for performance; persistence remains the source of truth.
 6. **Player identity.** UUIDs survive DB roundtrips via `whitePlayerId`/`blackPlayerId`. Reconnection matches by UUID.
 7. **Future: Transactions.** Move → save should be wrapped in `dataSource.transaction()` for atomicity.
 
