@@ -34,17 +34,18 @@
 
 All gameplay logic lives in `IGameService`. The service layer (`GameService`) is implemented; controllers and the gateway that expose it are still mostly planned.
 
-| Method                                             | REST | Socket.IO | Status                 | Notes                                          |
-| -------------------------------------------------- | :--: | :-------: | ---------------------- | ---------------------------------------------- |
-| `createGame(whitePlayerName)`                      |  ✓   |           | Implemented in service | Returns `roomId` + `playerId`                  |
-| `joinGame(roomId, blackPlayerName)`                |  ✓   |           | Implemented in service | Joins existing room, returns `playerId`        |
-| `makeMove(roomId, playerId, from, to, promotion?)` |      |     ✓     | Implemented in service | Real-time with acknowledgement → `MoveResult`  |
-| `offerDraw(roomId, playerId)`                      |      |     ✓     | Implemented in service | Real-time, broadcast to both players           |
-| `respondToDraw(roomId, playerId, accept)`          |      |     ✓     | Implemented in service | Real-time, accept/decline                      |
-| `resign(roomId, playerId)`                         |      |     ✓     | Implemented in service | Forfeit via WS (could also be REST with token) |
-| `getGameState(roomId)`                             |  ✓   |     ✓     | Implemented in service | REST for initial load, WS for reconnection     |
-| `getGameHistory(roomId)`                           |  ✓   |           | Implemented in service | REST only, not real-time                       |
-| `listGames(status?, limit?, offset?)`              |  ✓   |           | Implemented in service | Lobby + history, paginated; `status` validated |
+| Method                                             | REST | Socket.IO | Status                 | Notes                                             |
+| -------------------------------------------------- | :--: | :-------: | ---------------------- | ------------------------------------------------- |
+| `createGame(whitePlayerName)`                      |  ✓   |           | Wired in controller    | `POST /games` — returns `roomId` + `playerId`     |
+| `joinGame(roomId, blackPlayerName)`                |  ✓   |           | Wired in controller    | `POST /games/{roomId}/join` — returns `playerId`  |
+| `leaveGame(roomId, playerId)`                      |  ✓   |           | Implemented in service | `DELETE /games/{roomId}` — deletes waiting game   |
+| `makeMove(roomId, playerId, from, to, promotion?)` |      |     ✓     | Implemented in service | Real-time with acknowledgement → `MoveResult`     |
+| `offerDraw(roomId, playerId)`                      |      |     ✓     | Implemented in service | Real-time, broadcast to both players              |
+| `respondToDraw(roomId, playerId, accept)`          |      |     ✓     | Implemented in service | Real-time, accept/decline                         |
+| `resign(roomId, playerId)`                         |      |     ✓     | Implemented in service | Forfeit via WS (could also be REST with token)    |
+| `getGameState(roomId)`                             |  ✓   |     ✓     | Wired in controller    | `GET /games/{roomId}/state` — WS for reconnection |
+| `getGameHistory(roomId)`                           |  ✓   |           | Wired in controller    | `GET /games/{roomId}/history` — REST only         |
+| `listGames(status?, limit?, offset?)`              |  ✓   |           | Wired in controller    | `GET /games` — lobby + history, paginated         |
 
 ### Why this split?
 

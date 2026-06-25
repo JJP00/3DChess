@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 import { GameEntity } from 'src/domain/entity/GameEntity';
 import { Game } from 'src/domain/aggregates/Game';
 import { GameMapper } from './GameMapper';
@@ -41,8 +41,12 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
 
   async hydrateOnStartup(): Promise<Either<RepositoryError, number>> {
     try {
+      const cutoff = new Date(Date.now() - IDLE_TIMEOUT_MS).toISOString();
       const entities = await this.gameRepository.find({
-        where: [{ status: GameStatus.Waiting }, { status: GameStatus.Active }],
+        where: [
+          { status: GameStatus.Waiting, createdAt: MoreThan(cutoff) },
+          { status: GameStatus.Active, lastActivityAt: MoreThan(cutoff) },
+        ],
         order: { createdAt: 'DESC' },
         take: HYDRATE_LIMIT,
       });
@@ -65,6 +69,7 @@ export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, O
     }
   }
 
+  //elimina de memoria juegos que son mas de X minutos o que esta ya terminados.
   private evictIdleGames(): void {
     const now = Date.now();
     let evicted = 0;
