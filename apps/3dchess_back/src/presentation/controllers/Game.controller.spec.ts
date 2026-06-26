@@ -85,7 +85,7 @@ describe('GameController', () => {
       service.createGame.mockResolvedValue(right(state));
       const res = mockResponse() as Response;
 
-      const result = await controller.createGameRoom(res, { whitePlayer: 'WhitePlayer' });
+      const result = await controller.createGameRoom(res, { playerName: 'WhitePlayer' });
 
       expect(result).toEqual({
         roomId: 'ABCD1234',
@@ -101,7 +101,7 @@ describe('GameController', () => {
       );
       const res = mockResponse() as Response;
 
-      await expect(controller.createGameRoom(res, { whitePlayer: 'ab' })).rejects.toThrow(
+      await expect(controller.createGameRoom(res, { playerName: 'ab' })).rejects.toThrow(
         UnprocessableEntityException,
       );
     });
@@ -110,7 +110,7 @@ describe('GameController', () => {
       service.createGame.mockResolvedValue(left(RepositoryError.create('DB error')));
       const res = mockResponse() as Response;
 
-      await expect(controller.createGameRoom(res, { whitePlayer: 'WhitePlayer' })).rejects.toThrow(
+      await expect(controller.createGameRoom(res, { playerName: 'WhitePlayer' })).rejects.toThrow(
         InternalServerErrorException,
       );
     });
@@ -119,7 +119,7 @@ describe('GameController', () => {
       service.createGame.mockResolvedValue(left({ errorMessage: 'unknown' } as any));
       const res = mockResponse() as Response;
 
-      await expect(controller.createGameRoom(res, { whitePlayer: 'WhitePlayer' })).rejects.toThrow(
+      await expect(controller.createGameRoom(res, { playerName: 'WhitePlayer' })).rejects.toThrow(
         InternalServerErrorException,
       );
     });

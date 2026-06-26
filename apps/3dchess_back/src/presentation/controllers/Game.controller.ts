@@ -23,7 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { Response } from 'express';
 import { IGameService } from 'src/application/service/IGameService';
-import { CreateGameDTO } from '../dto/CreateGameDTO';
+import { PlayerNameDTO } from '../dto/PlayerNameDTO';
 import {
   GameError,
   GameNotFound,
@@ -31,12 +31,12 @@ import {
   RepositoryError,
 } from 'src/shared/domainError';
 import { RoomPlayerDTO } from '../dto/RoomPlayerDTO';
-import { JoinGameDTO } from '../dto/JoinGameDTO';
 import { GameStateDTO } from '../dto/GameStateDTO';
 import { GameHistoryDTO } from '../dto/GameHistoryDTO';
 import { PaginatedGamesDTO } from '../dto/PaginatedGamesDTO';
 import { ListGamesQueryDTO } from '../dto/ListGamesQueryDTO';
 import { LeaveGameDTO } from '../dto/LeaveGameDTO';
+import { LeaveGameResponseDTO } from '../dto/LeaveGameResponseDTO';
 
 @ApiTags('games')
 @Controller('games')
@@ -49,7 +49,7 @@ export class GameController {
     description:
       'Given a player nickname, creates a new room with default values and state as waiting. Needs a second player to start the game.',
   })
-  @ApiBody({ type: CreateGameDTO })
+  @ApiBody({ type: PlayerNameDTO })
   @ApiCreatedResponse({
     description: 'Room created successfully.',
     type: RoomPlayerDTO,
@@ -64,9 +64,9 @@ export class GameController {
   })
   async createGameRoom(
     @Res({ passthrough: true }) response: Response,
-    @Body() body: CreateGameDTO,
-  ) {
-    const game = await this.gameService.createGame(body.whitePlayer);
+    @Body() body: PlayerNameDTO,
+  ): Promise<RoomPlayerDTO> {
+    const game = await this.gameService.createGame(body.playerName);
     if (game.isLeft()) {
       if (game.value instanceof PlayerValidationError) {
         throw new UnprocessableEntityException(game.value.errorMessage ?? 'Invalid player name,');
@@ -89,7 +89,7 @@ export class GameController {
     summary: 'Joins a new game',
     description: 'Given a player nickname, join in a room, game immediately starts.',
   })
-  @ApiBody({ type: JoinGameDTO })
+  @ApiBody({ type: PlayerNameDTO })
   @ApiCreatedResponse({
     description: 'Joined successfully. Game is now active.',
     type: RoomPlayerDTO,
@@ -113,9 +113,9 @@ export class GameController {
   async joinGameRoom(
     @Param('roomId') roomId: string,
     @Res({ passthrough: true }) response: Response,
-    @Body() roomPlayerDTO: JoinGameDTO,
-  ) {
-    const game = await this.gameService.joinGame(roomId, roomPlayerDTO.blackPlayer);
+    @Body() roomPlayerDTO: PlayerNameDTO,
+  ): Promise<RoomPlayerDTO> {
+    const game = await this.gameService.joinGame(roomId, roomPlayerDTO.playerName);
     if (game.isLeft()) {
       if (game.value instanceof RepositoryError) {
         throw new InternalServerErrorException('Game room cannot be joined, try again!');
@@ -135,7 +135,7 @@ export class GameController {
     response.status(201);
     return {
       roomId: game.value.gameId,
-      playerId: game.value.playersId.black,
+      playerId: game.value.playersId.black!,
     };
   }
 
@@ -147,6 +147,7 @@ export class GameController {
   @ApiBody({ type: LeaveGameDTO })
   @ApiOkResponse({
     description: 'Left the game successfully.',
+    type: LeaveGameResponseDTO,
   })
   @ApiResponse({
     status: 404,
@@ -164,7 +165,7 @@ export class GameController {
     @Param('roomId') roomId: string,
     @Res({ passthrough: true }) response: Response,
     @Body() body: LeaveGameDTO,
-  ) {
+  ): Promise<LeaveGameResponseDTO> {
     const result = await this.gameService.leaveGame(roomId, body.playerId);
     if (result.isLeft()) {
       if (result.value instanceof RepositoryError) {
@@ -204,7 +205,7 @@ export class GameController {
   async getGameRoomState(
     @Param('roomId') roomId: string,
     @Res({ passthrough: true }) response: Response,
-  ) {
+  ): Promise<GameStateDTO> {
     const game = await this.gameService.getGameState(roomId);
     if (game.isLeft()) {
       if (game.value instanceof RepositoryError) {
@@ -240,7 +241,7 @@ export class GameController {
   async getGameRoomHistory(
     @Param('roomId') roomId: string,
     @Res({ passthrough: true }) response: Response,
-  ) {
+  ): Promise<GameHistoryDTO> {
     const history = await this.gameService.getGameHistory(roomId);
     if (history.isLeft()) {
       if (history.value instanceof RepositoryError) {
@@ -290,7 +291,7 @@ export class GameController {
   async getGameRoomList(
     @Res({ passthrough: true }) response: Response,
     @Query() query: ListGamesQueryDTO,
-  ) {
+  ): Promise<PaginatedGamesDTO> {
     const status = query.status as string | undefined;
     const limit = query.limit != null ? Number(query.limit) : 20;
     const offset = query.offset != null ? Number(query.offset) : 0;
