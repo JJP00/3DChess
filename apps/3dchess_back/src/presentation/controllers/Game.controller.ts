@@ -36,6 +36,7 @@ import { GameStateDTO } from '../dto/GameStateDTO';
 import { GameHistoryDTO } from '../dto/GameHistoryDTO';
 import { PaginatedGamesDTO } from '../dto/PaginatedGamesDTO';
 import { ListGamesQueryDTO } from '../dto/ListGamesQueryDTO';
+import { LeaveGameDTO } from '../dto/LeaveGameDTO';
 
 @ApiTags('games')
 @Controller('games')
@@ -136,6 +137,50 @@ export class GameController {
       roomId: game.value.gameId,
       playerId: game.value.playersId.black,
     };
+  }
+
+  @Post(':roomId/leave')
+  @ApiOperation({
+    summary: 'Leave a game',
+    description: 'Allows the white player to leave a game that is waiting for an opponent.',
+  })
+  @ApiBody({ type: LeaveGameDTO })
+  @ApiOkResponse({
+    description: 'Left the game successfully.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Room not found',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Game cannot be left (not waiting for opponent, or player is not white)',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'An unexpected error occurred',
+  })
+  async leaveGameRoom(
+    @Param('roomId') roomId: string,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: LeaveGameDTO,
+  ) {
+    const result = await this.gameService.leaveGame(roomId, body.playerId);
+    if (result.isLeft()) {
+      if (result.value instanceof RepositoryError) {
+        throw new InternalServerErrorException('Unable to leave the game, try again!');
+      }
+      if (result.value instanceof GameError) {
+        throw new ConflictException(result.value.errorMessage ?? 'Cannot leave the game.');
+      }
+      if (result.value instanceof GameNotFound) {
+        throw new NotFoundException(result.value.errorMessage ?? 'Game room not found.');
+      }
+      throw new InternalServerErrorException('Unable to leave the game, try again!');
+    }
+
+    response.status(200);
+    return { message: 'Successfully left the game' };
   }
 
   @Get(':roomId')

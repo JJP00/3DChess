@@ -193,6 +193,70 @@ describe('GameController', () => {
     });
   });
 
+  describe('leaveGameRoom', () => {
+    it('should leave a game successfully (happy path)', async () => {
+      service.leaveGame.mockResolvedValue(right(undefined));
+      const res = mockResponse() as Response;
+
+      const result = await controller.leaveGameRoom('ABCD1234', res, {
+        playerId: '00000000-0000-4000-8000-000000000001',
+      });
+
+      expect(result).toEqual({ message: 'Successfully left the game' });
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(service.leaveGame).toHaveBeenCalledWith(
+        'ABCD1234',
+        '00000000-0000-4000-8000-000000000001',
+      );
+    });
+
+    it('should throw 404 when room is not found', async () => {
+      service.leaveGame.mockResolvedValue(left(GameNotFound.create('NONEXIST')));
+      const res = mockResponse() as Response;
+
+      await expect(
+        controller.leaveGameRoom('NONEXIST', res, {
+          playerId: '00000000-0000-4000-8000-000000000001',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw 409 when game cannot be left', async () => {
+      service.leaveGame.mockResolvedValue(
+        left(GameError.create('Only games waiting for an opponent can be left')),
+      );
+      const res = mockResponse() as Response;
+
+      await expect(
+        controller.leaveGameRoom('ABCD1234', res, {
+          playerId: '00000000-0000-4000-8000-000000000001',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('should throw 500 when repository fails', async () => {
+      service.leaveGame.mockResolvedValue(left(RepositoryError.create('DB error')));
+      const res = mockResponse() as Response;
+
+      await expect(
+        controller.leaveGameRoom('ABCD1234', res, {
+          playerId: '00000000-0000-4000-8000-000000000001',
+        }),
+      ).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('should throw 500 on unknown error', async () => {
+      service.leaveGame.mockResolvedValue(left({ errorMessage: 'unknown' } as any));
+      const res = mockResponse() as Response;
+
+      await expect(
+        controller.leaveGameRoom('ABCD1234', res, {
+          playerId: '00000000-0000-4000-8000-000000000001',
+        }),
+      ).rejects.toThrow(InternalServerErrorException);
+    });
+  });
+
   describe('getGameRoomState', () => {
     it('should return the game state (happy path)', async () => {
       const state = makeGameState();
