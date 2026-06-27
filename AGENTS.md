@@ -1,20 +1,30 @@
 # 3D Chess — Agent Notes
 
-npm-workspaces monorepo (`apps/*`). Frontend = React 19 + R3F 9 + Three.js + `chess.js@1.4.0`. Backend = NestJS 11 + TypeORM (better-sqlite3) + `chess.js@1.4.0`. Both sides pin the same chess engine so rule logic stays identical.
+npm-workspaces monorepo (`apps/*`, `libs/*`). Frontend = React 19 + R3F 9 + Three.js + `chess.js@1.4.0`. Backend = NestJS 11 + TypeORM (better-sqlite3) + `chess.js@1.4.0`. Both sides pin the same chess engine so rule logic stays identical. Architecture docs: `implementation.md` and `diagrams/`.
 
 ## Commands (run from repo root)
 
-- `npm install` — root + both workspaces.
+- `npm install` — root + all workspaces.
 - `npm run dev` / `dev:front` / `dev:back` — Vite / Nest / both.
 - `npm run build` / `build:front` / `build:back`.
 - `npm run format` / `format:check` — root Prettier over `**/*.{ts,tsx,js,jsx,json,css,md}` (config: `prettier.config.js` — semi, singleQuote, trailingComma all, printWidth 100, tabWidth 2).
 - `npm run lint` — runs `lint:front && lint:back` (ESLint).
 - `npm run lint:fix` — runs both workspace lints with `--fix`.
-- `npm run test:back` — Jest unit tests in `apps/3dchess_back/src` (rootDir `src`, `*.spec.ts`).
+- `npm run test:back` — Jest unit tests in `apps/3dchess_back/src` (rootDir `src`, `*.spec.ts`). Filter with `-- --testPathPattern=X`.
 - `npm run test:e2e` — Jest e2e in `apps/3dchess_back/test/` (`test/jest-e2e.json`, `*.e2e-spec.ts`).
 - `npm run doctor` — in frontend workspace (`apps/3dchess_front`), runs `npx react-doctor@latest` (config: `apps/3dchess_front/doctor.config.ts`).
 
 There is **no `test` script in the frontend workspace** — only the backend has tests.
+
+## Shared library (`libs/shared`)
+
+`@3dchess/shared` is a workspace package consumed by both frontend and backend. It exports:
+
+- **Enums**: `GameStatus`, `GameResult`, `PlayerColor`
+- **Types**: `GameState`, `MoveResult`, `MoveRecord`, `PaginatedGames`, `GameRestoreParams`
+- **WS constants + types**: `WS` event names, `ClientToServerEvents`, `ServerToClientEvents`, payload interfaces
+
+Backend's `src/domain/interfaces/game.interfaces.ts` is a thin re-export barrel from `@3dchess/shared`. Do not define these types locally.
 
 ## Frontend (`apps/3dchess_front`)
 
@@ -59,25 +69,28 @@ Any new chess.js-driven feature must update BOTH states — chess.js for validat
 
 ## Backend (`apps/3dchess_back`)
 
-- Entry: `src/main.ts` → bootstraps `AppModule`. Listens on `process.env.PORT ?? 3000`.
-- DDD layout: `src/domain/aggregates/`, `src/application/service/`, `src/infrastructure/`, `src/presentation/controllers/`, `src/shared/`.
-- HTTP: only `GET /` is wired in `AppController`. The `GameService` has full logic for `createGame`, `joinGame`, `makeMove`, `offerDraw`, `respondToDraw`, `resign`, `getGameState`, `getGameHistory`, `listGames` — but no controller exposes these yet. They return `Either<DomainError, T>` throughout.
-- Persistence: dual strategy — `MemoryTypeORMRepository` (in-memory, extends TypeORM's `AbstractRepository`) + DB via `GameEntity` mapped through `GameMapper`. Both implement `IGameRepository`.
+- Entry: `src/main.ts` → bootstraps `AppModule` + Swagger UI at `/api/docs`. Listens on `process.env.PORT ?? 3000`.
+- DDD layout: `src/domain/aggregates/`, `src/application/service/`, `src/infrastructure/`, `src/presentation/`, `src/shared/`.
+- **REST**: `GameController` (`src/presentation/controllers/Game.controller.ts`) exposes 6 endpoints under `/games` — `POST /games` (create), `POST /games/:id/join`, `POST /games/:id/leave`, `GET /games/:id` (state), `GET /games/:id/history`, `GET /games` (list, paginated). All decorated with `@nestjs/swagger`.
+- **WebSocket**: `GameRoomGateway` (`src/presentation/gateway/GameRoom.gateway.ts`) handles 6 client→server events on namespace `/games` — `client:joinRoom`, `client:makeMove`, `client:drawOffer`, `client:drawResponse`, `client:resignGame`, `client:getGameState`. Plus lifecycle hooks (`handleConnection`, `handleDisconnect`). Errors mapped via `emitWsError()` to `room:error`.
+- DTOs in `src/presentation/dto/` are shared between the REST controller and WS gateway where payloads overlap (e.g. `RoomPlayerDTO` used by both `joinGameRoom` and `handleJoinRoom`).
+- `IGameService` (symbol token) is implemented by `GameService`. All 10 methods return `Either<DomainError, T>`. Controllers throw HTTP exceptions via `throwHttpError()`, gateway emits `room:error` via `emitWsError()`.
+- Persistence: `MemoryTypeORMRepository` (in-memory cache, extends TypeORM `AbstractRepository`) + `GameEntity` mapped via `GameMapper`. Both implement `IGameRepository`.
 - DB: `apps/3dchess_back/data/3dchess.sqlite` via better-sqlite3, `synchronize: true` (schema auto-migrated). `data/` is gitignored; first run creates the file.
 - `daf2913 pnpm -> npm` commit migrated package manager — ensure npm is used, not pnpm.
 - Path alias: imports like `src/shared/ddd` resolve from `baseUrl: "./"` in `tsconfig.json`. Don't add extra aliases without updating both `tsconfig.json` files.
 - `Game` (`domain/aggregates/Game.ts`) and `Player` (`domain/aggregates/Player.ts`) return `Either<DomainError, T>` for all validation. Use `left(...)`/`right(...)` from `src/shared/either.ts` — do not throw for expected validation failures.
 - `Player` rules: 3-30 chars, regex `/^[a-zA-Z0-9_.]+$/`, not in reserved list (`admin`, `root`, `sysadmin`, `support`, `moderator`, `null`).
-- Tests: `*.spec.ts` next to source (Jest unit), `.e2e-spec.ts` in `test/` (Jest e2e). `testRegex` differs between modes — e2e uses `test/jest-e2e.json`, unit uses the inline `jest` config in `apps/3dchess_back/package.json`.
+- Tests: `*.spec.ts` next to source (Jest unit), `.e2e-spec.ts` in `test/` (Jest e2e). Gateway has its own spec (`GameRoom.gateway.spec.ts`). `testRegex` differs between modes — e2e uses `test/jest-e2e.json`, unit uses the inline `jest` config in `apps/3dchess_back/package.json`.
 - ESLint (`eslint.config.mjs`) downgrades `no-floating-promises` and `no-unsafe-argument` to `warn`.
 
 ## Repo-wide gotchas
 
 - `.opencode/` is a separate package (`@opencode-ai/plugin`) with its own `node_modules` and `.gitignore` — **not** part of the npm workspaces. Do not add it to the root `workspaces` array.
 - `.codegraph/` is the local code graph index — read-only cache, do not edit.
-- Huksy pre-commit (`.husky/pre-commit`) runs `format`, then `lint:front --fix`, then `lint:back --fix`, all with `|| true` and a final `git add -u`, so it never blocks. Don't rely on it as a hard gate.
+- Husky pre-commit (`.husky/pre-commit`) runs `format`, then `lint:front --fix`, then `lint:back --fix`, all with `|| true` and a final `git add -u`, so it never blocks. Don't rely on it as a hard gate.
 - Git: current branch is `develop`; `master` and `3DChess/develop` remote also exist.
-- Two `GameState` types share the name: `apps/3dchess_front/src/class/Gamestate.ts` (frontend — `isCheckmate`, `isStalemate`, `isDraw`, `isGameOver`, `isCheck`) and `apps/3dchess_back/src/domain/interfaces/game.interfaces.ts` (backend — `gameId`, `fen`, `turn`, `players`, `check`, `checkmate`, etc.). Do not unify or import across.
+- Two `GameState` types share the name: `apps/3dchess_front/src/class/Gamestate.ts` (frontend — `isCheckmate`, `isStalemate`, `isDraw`, `isGameOver`, `isCheck`) and `@3dchess/shared` (shared — `gameId`, `fen`, `turn`, `players`, `check`, `checkmate`, etc., re-exported by `apps/3dchess_back/src/domain/interfaces/game.interfaces.ts`). Do not unify or import across.
 - The README references `src/utils/fenTranscription.ts` — the actual file is `src/utils/fenTranslation.ts`. Don't create the older name.
 - `chess.js@1.4.0` is pinned on both sides. Bumping it on one side without the other will desync validation from rendering.
 - Diagrams live in `diagrams/` (draw.io `.drawio` + exported `.png`/`.svg`). The architecture diagram covers game flow and DDD structure.
