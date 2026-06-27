@@ -42,9 +42,9 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
     client: Socket<ClientToServerEvents, ServerToClientEvents>,
     body: RoomPlayerDTO,
   ) {
-    console.log(
-      `>>> joinroom, socketId: ${client.id} | playerId: ${body.playerId} | roomId: ${body.roomId}`,
-    );
+    // console.log(
+    //   `>>> joinroom, socketId: ${client.id} | playerId: ${body.playerId} | roomId: ${body.roomId}`,
+    // );
     const gameState = await this.gameService.getGameState(body.roomId);
     if (gameState.isLeft())
       return emitWsError(gameState.value, client, 'Game room cannot be joined, try again!');
