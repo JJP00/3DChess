@@ -11,8 +11,9 @@ import { Server, Socket } from 'socket.io';
 import { RoomPlayerDTO } from '../dto/RoomPlayerDTO';
 import { MoveDTO } from '../dto/MoveDTO';
 import { emitWsError } from 'src/shared/wsErrorMapper';
-import { ClientToServerEvents, ServerToClientEvents, WS } from './gateway.interface';
+import { WS, type ClientToServerEvents, type ServerToClientEvents } from '@3dchess/shared';
 import { DrawResponseDTO } from '../dto/DrawResponseDTO';
+import { RoomIdDTO } from '../dto/RoomIdDTO';
 
 @WebSocketGateway({
   cors: true,
@@ -125,5 +126,31 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
       return emitWsError(drawResponse.value, client, 'Draw offer cannot be executed, try again!');
 
     this.server.to(body.roomId).emit(WS.RoomDrawResponse, drawResponse.value);
+  }
+
+  @SubscribeMessage(WS.PlayerResign)
+  async handlePlayerResign(
+    client: Socket<ClientToServerEvents, ServerToClientEvents>,
+    body: RoomPlayerDTO,
+  ) {
+    const playerResignResponse = await this.gameService.resign(body.roomId, body.playerId);
+
+    if (playerResignResponse.isLeft())
+      return emitWsError(playerResignResponse.value, client, 'Cannot be resigned, try again!');
+
+    this.server.to(body.roomId).emit(WS.RoomResignGame, playerResignResponse.value);
+  }
+
+  @SubscribeMessage(WS.GetGameState)
+  async handleGetGameState(
+    client: Socket<ClientToServerEvents, ServerToClientEvents>,
+    body: RoomIdDTO,
+  ) {
+    const gameState = await this.gameService.getGameState(body.roomId);
+
+    if (gameState.isLeft())
+      return emitWsError(gameState.value, client, 'Unable to retrieve game state, try again!');
+
+    client.emit(WS.RoomGameStateResponse, gameState.value);
   }
 }

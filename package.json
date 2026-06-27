@@ -5,7 +5,8 @@
   "type": "module",
   "description": "3D Chess monorepo",
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "libs/*"
   ],
   "devDependencies": {
     "husky": "^9.1.7",

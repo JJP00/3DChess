@@ -7,11 +7,7 @@ import {
   PlayerValidationError,
   RepositoryError,
 } from './domainError';
-import {
-  ClientToServerEvents,
-  ServerToClientEvents,
-  WS,
-} from 'src/presentation/gateway/gateway.interface';
+import { WS, type ClientToServerEvents, type ServerToClientEvents } from '@3dchess/shared';
 
 export function emitWsError(
   error: DomainError,

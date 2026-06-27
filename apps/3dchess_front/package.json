@@ -28,6 +28,7 @@
     "vite-plugin-restart": "^0.4.2"
   },
   "dependencies": {
+    "@3dchess/shared": "*",
     "@react-three/drei": "^10.0.4",
     "@react-three/fiber": "^9.1.0",
     "chess.js": "^1.4.0",
