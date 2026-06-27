@@ -11,6 +11,7 @@ import { Server, Socket } from 'socket.io';
 import { RoomPlayerDTO } from '../dto/RoomPlayerDTO';
 import { MoveDTO } from '../dto/MoveDTO';
 import { emitWsError } from 'src/shared/wsErrorMapper';
+import { ClientToServerEvents, ServerToClientEvents, WS } from './gateway.interface';
 
 @WebSocketGateway({
   cors: true,
@@ -18,7 +19,7 @@ import { emitWsError } from 'src/shared/wsErrorMapper';
 })
 export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
-  server: Server;
+  server: Server<ClientToServerEvents, ServerToClientEvents>;
 
   constructor(@Inject(IGameService) private readonly gameService: IGameService) {}
 
@@ -26,18 +27,21 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
     console.log(`Player connected: ${client.id}`);
   }
 
-  handleDisconnect(client: Socket) {
+  handleDisconnect(client: Socket<ClientToServerEvents, ServerToClientEvents>) {
     console.log(`Player disconnected: ${client.id}`);
     const { roomId, playerId } = client.data;
     if (roomId && playerId) {
-      client.to(roomId).emit('playerDisconnected', { playerId });
+      client.to(roomId).emit(WS.RoomPlayerDisconnect, { playerId });
     }
   }
 
-  @SubscribeMessage('joinroom')
-  async handleJoinRoom(client: Socket, body: RoomPlayerDTO) {
+  @SubscribeMessage(WS.JoinRoom)
+  async handleJoinRoom(
+    client: Socket<ClientToServerEvents, ServerToClientEvents>,
+    body: RoomPlayerDTO,
+  ) {
     console.log(
-      `joinroom, socketId: ${client.id} | playerId: ${body.playerId} | roomId: ${body.roomId}`,
+      `>>> joinroom, socketId: ${client.id} | playerId: ${body.playerId} | roomId: ${body.roomId}`,
     );
     const gameState = await this.gameService.getGameState(body.roomId);
     if (gameState.isLeft())
@@ -47,7 +51,7 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
     const { white, black } = state.playersId;
 
     if (body.playerId !== white && body.playerId !== black) {
-      client.emit('roomError', {
+      client.emit(WS.RoomError, {
         message: `Not a player of room: ${body.roomId}`,
       });
       return;
@@ -55,7 +59,7 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
 
     const sockets = await this.server.in(body.roomId).fetchSockets();
     if (sockets.some((s) => s.data.playerId === body.playerId)) {
-      client.emit('roomError', { message: 'You are already in this room.' });
+      client.emit(WS.RoomError, { message: 'You are already in this room.' });
       return;
     }
 
@@ -66,24 +70,41 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
     await client.join(body.roomId);
 
     if (numClients === 1) {
-      this.server.to(body.roomId).emit('gameReady', state);
+      this.server.to(body.roomId).emit(WS.RoomReady, state);
     } else {
-      client.emit('waitingPlayer', state);
+      client.emit(WS.RoomWaiting, state);
     }
   }
 
-  @SubscribeMessage('makeMove')
-  async handleMakeMove(client: Socket, body: MoveDTO) {
-    const moveResult = await this.gameService.makeMove(
-      body.roomId,
-      body.playerId,
-      body.from,
-      body.to,
-    );
+  @SubscribeMessage(WS.MakeMove)
+  async handleMakeMove(client: Socket<ClientToServerEvents, ServerToClientEvents>, body: MoveDTO) {
+    const move = await this.gameService.makeMove(body.roomId, body.playerId, body.from, body.to);
 
-    if (moveResult.isLeft())
-      return emitWsError(moveResult.value, client, 'Move cannot be executed, try again!');
+    if (move.isLeft())
+      return emitWsError(move.value, client, 'Move cannot be executed, try again!');
 
-    this.server.to(body.roomId).emit('moveMade', moveResult.value);
+    this.server.to(body.roomId).emit(WS.RoomMove, move.value);
+  }
+
+  @SubscribeMessage(WS.DrawOffer)
+  async handleDrawOffer(
+    client: Socket<ClientToServerEvents, ServerToClientEvents>,
+    body: RoomPlayerDTO,
+  ) {
+    const drawOffer = await this.gameService.offerDraw(body.roomId, body.playerId);
+
+    if (drawOffer.isLeft())
+      return emitWsError(drawOffer.value, client, 'Draw offer cannot be executed, try again!');
+
+    const sockets = await this.server.in(body.roomId).fetchSockets();
+
+    const rivalSocket = sockets.find((s) => s.data.playerId !== body.playerId);
+
+    if (rivalSocket) {
+      rivalSocket.emit(WS.RoomDrawOffer, {
+        offeredBy: drawOffer.value.pendingDrawOffer!.offeredBy,
+        offeredAt: drawOffer.value.pendingDrawOffer!.offeredAt,
+      });
+    }
   }
 }
