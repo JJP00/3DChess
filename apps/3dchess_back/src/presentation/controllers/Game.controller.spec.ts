@@ -132,7 +132,7 @@ describe('GameController', () => {
       const res = mockResponse() as Response;
 
       const result = await controller.joinGameRoom('ABCD1234', res, {
-        blackPlayer: 'BlackPlayer',
+        playerName: 'BlackPlayer',
       });
 
       expect(result).toEqual({
@@ -149,7 +149,7 @@ describe('GameController', () => {
       );
       const res = mockResponse() as Response;
 
-      await expect(controller.joinGameRoom('ABCD1234', res, { blackPlayer: 'ab' })).rejects.toThrow(
+      await expect(controller.joinGameRoom('ABCD1234', res, { playerName: 'ab' })).rejects.toThrow(
         UnprocessableEntityException,
       );
     });
@@ -161,7 +161,7 @@ describe('GameController', () => {
       const res = mockResponse() as Response;
 
       await expect(
-        controller.joinGameRoom('ABCD1234', res, { blackPlayer: 'BlackPlayer' }),
+        controller.joinGameRoom('ABCD1234', res, { playerName: 'BlackPlayer' }),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -170,7 +170,7 @@ describe('GameController', () => {
       const res = mockResponse() as Response;
 
       await expect(
-        controller.joinGameRoom('NONEXIST', res, { blackPlayer: 'BlackPlayer' }),
+        controller.joinGameRoom('NONEXIST', res, { playerName: 'BlackPlayer' }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -179,7 +179,7 @@ describe('GameController', () => {
       const res = mockResponse() as Response;
 
       await expect(
-        controller.joinGameRoom('ABCD1234', res, { blackPlayer: 'BlackPlayer' }),
+        controller.joinGameRoom('ABCD1234', res, { playerName: 'BlackPlayer' }),
       ).rejects.toThrow(InternalServerErrorException);
     });
 
@@ -188,7 +188,7 @@ describe('GameController', () => {
       const res = mockResponse() as Response;
 
       await expect(
-        controller.joinGameRoom('ABCD1234', res, { blackPlayer: 'BlackPlayer' }),
+        controller.joinGameRoom('ABCD1234', res, { playerName: 'BlackPlayer' }),
       ).rejects.toThrow(InternalServerErrorException);
     });
   });

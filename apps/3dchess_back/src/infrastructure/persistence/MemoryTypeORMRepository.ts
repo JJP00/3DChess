@@ -11,7 +11,7 @@ import { RepositoryError } from 'src/shared/domainError';
 
 const HYDRATE_LIMIT = 20;
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
-const SWEEP_INTERVAL_MS = 60 * 1000;
+const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class MemoryTypeORMRepository implements IGameRepository, OnModuleInit, OnModuleDestroy {

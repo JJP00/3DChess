@@ -1,17 +1,4 @@
-import {
-  Body,
-  ConflictException,
-  Controller,
-  Get,
-  Inject,
-  InternalServerErrorException,
-  NotFoundException,
-  Param,
-  Post,
-  Query,
-  Res,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post, Query, Res } from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -23,13 +10,8 @@ import {
 } from '@nestjs/swagger';
 import { Response } from 'express';
 import { IGameService } from 'src/application/service/IGameService';
+import { throwHttpError } from 'src/shared/httpErrorMapper';
 import { PlayerNameDTO } from '../dto/PlayerNameDTO';
-import {
-  GameError,
-  GameNotFound,
-  PlayerValidationError,
-  RepositoryError,
-} from 'src/shared/domainError';
 import { RoomPlayerDTO } from '../dto/RoomPlayerDTO';
 import { GameStateDTO } from '../dto/GameStateDTO';
 import { GameHistoryDTO } from '../dto/GameHistoryDTO';
@@ -67,15 +49,7 @@ export class GameController {
     @Body() body: PlayerNameDTO,
   ): Promise<RoomPlayerDTO> {
     const game = await this.gameService.createGame(body.playerName);
-    if (game.isLeft()) {
-      if (game.value instanceof PlayerValidationError) {
-        throw new UnprocessableEntityException(game.value.errorMessage ?? 'Invalid player name,');
-      }
-      if (game.value instanceof RepositoryError) {
-        throw new InternalServerErrorException('Game room cannot be created, try again!');
-      }
-      throw new InternalServerErrorException('Game room cannot be created, try again!');
-    }
+    if (game.isLeft()) throwHttpError(game.value, 'Game room cannot be created, try again!');
 
     response.status(201);
     return {
@@ -116,21 +90,7 @@ export class GameController {
     @Body() roomPlayerDTO: PlayerNameDTO,
   ): Promise<RoomPlayerDTO> {
     const game = await this.gameService.joinGame(roomId, roomPlayerDTO.playerName);
-    if (game.isLeft()) {
-      if (game.value instanceof RepositoryError) {
-        throw new InternalServerErrorException('Game room cannot be joined, try again!');
-      }
-      if (game.value instanceof PlayerValidationError) {
-        throw new UnprocessableEntityException(game.value.errorMessage ?? 'Invalid player name,');
-      }
-      if (game.value instanceof GameError) {
-        throw new ConflictException('Game room is full, try another room!');
-      }
-      if (game.value instanceof GameNotFound) {
-        throw new NotFoundException(game.value.errorMessage ?? 'Game room not found.');
-      }
-      throw new InternalServerErrorException('Game room cannot be joined, try again!');
-    }
+    if (game.isLeft()) throwHttpError(game.value, 'Game room cannot be joined, try again!');
 
     response.status(201);
     return {
@@ -167,18 +127,7 @@ export class GameController {
     @Body() body: LeaveGameDTO,
   ): Promise<LeaveGameResponseDTO> {
     const result = await this.gameService.leaveGame(roomId, body.playerId);
-    if (result.isLeft()) {
-      if (result.value instanceof RepositoryError) {
-        throw new InternalServerErrorException('Unable to leave the game, try again!');
-      }
-      if (result.value instanceof GameError) {
-        throw new ConflictException(result.value.errorMessage ?? 'Cannot leave the game.');
-      }
-      if (result.value instanceof GameNotFound) {
-        throw new NotFoundException(result.value.errorMessage ?? 'Game room not found.');
-      }
-      throw new InternalServerErrorException('Unable to leave the game, try again!');
-    }
+    if (result.isLeft()) throwHttpError(result.value, 'Unable to leave the game, try again!');
 
     response.status(200);
     return { message: 'Successfully left the game' };
@@ -207,15 +156,7 @@ export class GameController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<GameStateDTO> {
     const game = await this.gameService.getGameState(roomId);
-    if (game.isLeft()) {
-      if (game.value instanceof RepositoryError) {
-        throw new InternalServerErrorException('Unable to retrieve game state, try again!');
-      }
-      if (game.value instanceof GameNotFound) {
-        throw new NotFoundException(game.value.errorMessage ?? 'Game room not found.');
-      }
-      throw new InternalServerErrorException('Unable to retrieve game state, try again!');
-    }
+    if (game.isLeft()) throwHttpError(game.value, 'Unable to retrieve game state, try again!');
 
     response.status(200);
     return game.value;
@@ -243,15 +184,8 @@ export class GameController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<GameHistoryDTO> {
     const history = await this.gameService.getGameHistory(roomId);
-    if (history.isLeft()) {
-      if (history.value instanceof RepositoryError) {
-        throw new InternalServerErrorException('Unable to retrieve game history, try again!');
-      }
-      if (history.value instanceof GameNotFound) {
-        throw new NotFoundException(history.value.errorMessage ?? 'Game room not found.');
-      }
-      throw new InternalServerErrorException('Unable to retrieve game history, try again!');
-    }
+    if (history.isLeft())
+      throwHttpError(history.value, 'Unable to retrieve game history, try again!');
 
     response.status(200);
     return history.value;
@@ -297,12 +231,7 @@ export class GameController {
     const offset = query.offset != null ? Number(query.offset) : 0;
 
     const result = await this.gameService.listGames(status, limit, offset);
-    if (result.isLeft()) {
-      if (result.value instanceof RepositoryError) {
-        throw new InternalServerErrorException('Unable to retrieve game list, try again!');
-      }
-      throw new InternalServerErrorException('Unable to retrieve game list, try again!');
-    }
+    if (result.isLeft()) throwHttpError(result.value, 'Unable to retrieve game list, try again!');
 
     response.status(200);
     return result.value;
