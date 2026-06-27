@@ -12,6 +12,7 @@ import { RoomPlayerDTO } from '../dto/RoomPlayerDTO';
 import { MoveDTO } from '../dto/MoveDTO';
 import { emitWsError } from 'src/shared/wsErrorMapper';
 import { ClientToServerEvents, ServerToClientEvents, WS } from './gateway.interface';
+import { DrawResponseDTO } from '../dto/DrawResponseDTO';
 
 @WebSocketGateway({
   cors: true,
@@ -102,9 +103,27 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
 
     if (rivalSocket) {
       rivalSocket.emit(WS.RoomDrawOffer, {
+        roomId: body.roomId,
         offeredBy: drawOffer.value.pendingDrawOffer!.offeredBy,
         offeredAt: drawOffer.value.pendingDrawOffer!.offeredAt,
       });
     }
+  }
+
+  @SubscribeMessage(WS.DrawResponse)
+  async handleDrawResponse(
+    client: Socket<ClientToServerEvents, ServerToClientEvents>,
+    body: DrawResponseDTO,
+  ) {
+    const drawResponse = await this.gameService.respondToDraw(
+      body.roomId,
+      body.playerId,
+      body.accept,
+    );
+
+    if (drawResponse.isLeft())
+      return emitWsError(drawResponse.value, client, 'Draw offer cannot be executed, try again!');
+
+    this.server.to(body.roomId).emit(WS.RoomDrawResponse, drawResponse.value);
   }
 }
