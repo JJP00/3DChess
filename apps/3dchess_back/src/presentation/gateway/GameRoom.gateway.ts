@@ -16,7 +16,7 @@ import { DrawResponseDTO } from '../dto/DrawResponseDTO';
 import { RoomIdDTO } from '../dto/RoomIdDTO';
 
 @WebSocketGateway({
-  cors: true,
+  cors: { origin: process.env.CORS_ORIGIN ?? '*' },
   namespace: 'games',
 })
 export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect {

@@ -20,7 +20,9 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@3dchess/shared": "*",
     "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/platform-socket.io": "^11.1.27",
@@ -31,7 +33,6 @@
     "chess.js": "^1.4.0",
     "nanoid": "^3.3.13",
     "reflect-metadata": "^0.2.2",
-    "@3dchess/shared": "*",
     "rxjs": "^7.8.1",
     "shallow-equal-object": "^1.1.1",
     "socket.io": "^4.8.3",

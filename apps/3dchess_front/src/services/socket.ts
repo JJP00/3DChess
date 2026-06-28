@@ -9,13 +9,12 @@ import {
 } from '@3dchess/shared';
 import { io, Socket } from 'socket.io-client';
 
-const API_URL = import.meta.env.VITE_BACK_URL;
-const API_PORT = import.meta.env.VITE_BACK_PORT;
+const API_BASE = import.meta.env.VITE_API_BASE_URL;
 
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export const connectToGame = (joinRoomPayload: JoinRoomPayload): GameSocket => {
-  const socket: GameSocket = io(`${API_URL}:${API_PORT}/games`, {
+  const socket: GameSocket = io(`${API_BASE}/games`, {
     reconnection: true,
   });
 

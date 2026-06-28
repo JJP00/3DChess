@@ -7,9 +7,16 @@ import { IGameService } from './application/service/IGameService';
 import { DatabaseModule } from './infrastructure/config/database.module';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 import { GameRoomGateway } from './presentation/gateway/GameRoom.gateway';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
-  imports: [DatabaseModule, PersistenceModule],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+    DatabaseModule,
+    PersistenceModule,
+  ],
   controllers: [AppController, GameController],
   providers: [AppService, { provide: IGameService, useClass: GameService }, GameRoomGateway],
 })

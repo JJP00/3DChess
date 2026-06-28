@@ -1,12 +1,11 @@
 import { GameState } from '@3dchess/shared';
 import { PlayerName, RoomPlayer, MoveHistory, GameListReq, GameList, PlayerId } from './apiTypes';
 
-const API_URL = import.meta.env.VITE_BACK_URL;
-const API_PORT = import.meta.env.VITE_BACK_PORT;
+const API_BASE = import.meta.env.VITE_API_BASE_URL;
 
 //Room creation
 export const createGame = async (nameData: PlayerName): Promise<RoomPlayer> => {
-  const response = await fetch(`${API_URL}:${API_PORT}/games`, {
+  const response = await fetch(`${API_BASE}/games`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(nameData),
@@ -24,7 +23,7 @@ export const createGame = async (nameData: PlayerName): Promise<RoomPlayer> => {
 };
 
 export const joinGame = async (nameData: PlayerName, roomId: string): Promise<RoomPlayer> => {
-  const response = await fetch(`${API_URL}:${API_PORT}/games/${roomId}/join`, {
+  const response = await fetch(`${API_BASE}/games/${roomId}/join`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(nameData),
@@ -50,7 +49,7 @@ export const joinGame = async (nameData: PlayerName, roomId: string): Promise<Ro
 };
 
 export const leaveGame = async (nameData: PlayerId, roomId: string): Promise<boolean> => {
-  const response = await fetch(`${API_URL}:${API_PORT}/games/${roomId}/leave`, {
+  const response = await fetch(`${API_BASE}/games/${roomId}/leave`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(nameData),
@@ -73,7 +72,7 @@ export const leaveGame = async (nameData: PlayerId, roomId: string): Promise<boo
 };
 
 export const getRoomState = async (roomId: string): Promise<GameState> => {
-  const response = await fetch(`${API_URL}:${API_PORT}/games/${roomId}`);
+  const response = await fetch(`${API_BASE}/games/${roomId}`);
 
   if (!response.ok) {
     const errorData = await response.json();
@@ -89,7 +88,7 @@ export const getRoomState = async (roomId: string): Promise<GameState> => {
 };
 
 export const getMoveHistory = async (roomId: string): Promise<MoveHistory> => {
-  const response = await fetch(`${API_URL}:${API_PORT}/games/${roomId}/history`);
+  const response = await fetch(`${API_BASE}/games/${roomId}/history`);
 
   if (!response.ok) {
     const errorData = await response.json();
@@ -115,9 +114,7 @@ export const getGameList = async (gameListReq: GameListReq): Promise<GameList> =
 
   const queryString = new URLSearchParams(cleanParams).toString();
 
-  const url = queryString
-    ? `${API_URL}:${API_PORT}/games?${queryString}`
-    : `${API_URL}:${API_PORT}/games`;
+  const url = queryString ? `${API_BASE}/games?${queryString}` : `${API_BASE}/games`;
 
   const response = await fetch(url);
 
