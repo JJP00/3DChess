@@ -1,35 +1,176 @@
 import { Html } from '@react-three/drei';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { joinGame } from '../services/api.ts';
 import { connectToGame, disconnectFromGame, type GameSocket } from '../services/socket.ts';
 import type { RoomPlayer } from '../services/apiTypes.ts';
+
+type EnterRoomState = {
+  roomId: string;
+  playerName: string;
+  loading: boolean;
+  error: string;
+  roomPlayer: RoomPlayer | null;
+};
+
+type EnterRoomAction =
+  | { type: 'setRoomId'; value: string }
+  | { type: 'setPlayerName'; value: string }
+  | { type: 'setLoading'; value: boolean }
+  | { type: 'setError'; value: string }
+  | { type: 'setRoomPlayer'; value: RoomPlayer | null };
+
+function enterRoomReducer(state: EnterRoomState, action: EnterRoomAction): EnterRoomState {
+  switch (action.type) {
+    case 'setRoomId':
+      return { ...state, roomId: action.value };
+    case 'setPlayerName':
+      return { ...state, playerName: action.value };
+    case 'setLoading':
+      return { ...state, loading: action.value };
+    case 'setError':
+      return { ...state, error: action.value };
+    case 'setRoomPlayer':
+      return { ...state, roomPlayer: action.value };
+    default:
+      return state;
+  }
+}
+
+const initialEnterRoomState: EnterRoomState = {
+  roomId: '',
+  playerName: '',
+  loading: false,
+  error: '',
+  roomPlayer: null,
+};
 
 interface EnterRoomOverlayProps {
   onClose: () => void;
 }
 
+/* ── Form subcomponent ────────────────────────────────────── */
+
+interface EnterRoomFormProps {
+  roomId: string;
+  playerName: string;
+  loading: boolean;
+  error: string;
+  dispatch: React.Dispatch<EnterRoomAction>;
+  onJoin: () => void;
+  onClose: () => void;
+}
+
+function EnterRoomForm({
+  roomId,
+  playerName,
+  loading,
+  error,
+  dispatch,
+  onJoin,
+  onClose,
+}: EnterRoomFormProps) {
+  return (
+    <>
+      <label className="overlay-label">Enter Room</label>
+
+      <input
+        id="enterRoomId"
+        type="text"
+        className="overlay-input"
+        style={{ width: '220px' }}
+        value={roomId}
+        onChange={(e) => dispatch({ type: 'setRoomId', value: e.target.value.toUpperCase() })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void onJoin();
+        }}
+        placeholder="Room ID"
+        disabled={loading}
+        autoFocus
+      />
+
+      <input
+        id="enterPlayerName"
+        type="text"
+        className="overlay-input"
+        style={{ width: '220px' }}
+        value={playerName}
+        onChange={(e) => dispatch({ type: 'setPlayerName', value: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void onJoin();
+        }}
+        placeholder="Nickname"
+        disabled={loading}
+      />
+
+      {error && <span className="overlay-error-text">{error}</span>}
+      {loading && <span className="overlay-loading-text">Joining room...</span>}
+
+      <div className="overlay-btn-row">
+        <button className="overlay-btn-primary" onClick={() => void onJoin()} disabled={loading}>
+          Join
+        </button>
+        <button className="overlay-btn-secondary" onClick={onClose} disabled={loading}>
+          Back
+        </button>
+      </div>
+    </>
+  );
+}
+
+/* ── Joined-room subcomponent ─────────────────────────────── */
+
+interface RoomJoinedResultProps {
+  roomPlayer: RoomPlayer;
+  onLeave: () => void;
+}
+
+function RoomJoinedResult({ roomPlayer, onLeave }: RoomJoinedResultProps) {
+  return (
+    <>
+      <span className="overlay-success-text">Joined!</span>
+
+      <div className="overlay-room-id" style={{ gap: '0.5rem' }}>
+        <span>
+          Room: <strong style={{ fontWeight: 700 }}>{roomPlayer.roomId}</strong>
+        </span>
+      </div>
+
+      <span className="overlay-waiting-text">
+        <span className="overlay-waiting-dot" />
+        Waiting for opponent...
+      </span>
+
+      <button className="overlay-btn-danger" onClick={() => void onLeave()}>
+        Leave Room
+      </button>
+    </>
+  );
+}
+
+/* ── Main component ───────────────────────────────────────── */
+
 export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
-  const [roomId, setRoomId] = useState('');
-  const [playerName, setPlayerName] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [roomPlayer, setRoomPlayer] = useState<RoomPlayer | null>(null);
+  const [state, dispatch] = useReducer(enterRoomReducer, initialEnterRoomState);
+  const { roomId, playerName, loading, error, roomPlayer } = state;
   const socketRef = useRef<GameSocket | null>(null);
 
   const handleJoin = async () => {
     if (!playerName.trim() || !roomId.trim()) return;
-    setLoading(true);
-    setError('');
+    dispatch({ type: 'setLoading', value: true });
+    dispatch({ type: 'setError', value: '' });
     try {
       const result = await joinGame({ playerName: playerName.trim() }, roomId.trim());
-      setRoomPlayer(result);
+      dispatch({ type: 'setRoomPlayer', value: result });
 
       const socket = connectToGame({ roomId: result.roomId, playerId: result.playerId });
       socketRef.current = socket;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to join room');
+      dispatch({
+        type: 'setError',
+        value: e instanceof Error ? e.message : 'Failed to join room',
+      });
     } finally {
-      setLoading(false);
+      dispatch({ type: 'setLoading', value: false });
     }
   };
 
@@ -40,7 +181,7 @@ export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
       disconnectFromGame(socketRef.current);
       socketRef.current = null;
     }
-    setRoomPlayer(null);
+    dispatch({ type: 'setRoomPlayer', value: null });
   };
 
   const handleClose = () => {
@@ -65,6 +206,9 @@ export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
     };
   }, [roomPlayer]);
 
+  // Mount-only cleanup: socketRef is a stable ref, .current is read
+  // at unmount time (always fresh). disconnectFromGame is a stable import.
+  // oxlint-disable-next-line react-doctor/exhaustive-deps
   useEffect(() => {
     return () => {
       if (socketRef.current) {
@@ -72,264 +216,23 @@ export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
         socketRef.current = null;
       }
     };
-  }, []);
-
-  const inputStyle = {
-    padding: '0.65rem 1rem',
-    fontSize: '1rem',
-    borderRadius: '12px',
-    border: '2px solid rgba(26, 26, 46, 0.12)',
-    background: 'rgba(255,255,255,0.65)',
-    color: '#1a1a2e',
-    outline: 'none',
-    width: '220px',
-    textAlign: 'center' as const,
-    transition: 'border-color 0.2s, box-shadow 0.2s',
-  };
-
-  const onInputFocus = (e: React.FocusEvent<HTMLInputElement>) => {
-    e.currentTarget.style.borderColor = 'rgba(252, 127, 3, 0.6)';
-    e.currentTarget.style.boxShadow = '0 0 0 3px rgba(252, 127, 3, 0.15)';
-  };
-
-  const onInputBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-    e.currentTarget.style.borderColor = 'rgba(26, 26, 46, 0.12)';
-    e.currentTarget.style.boxShadow = 'none';
-  };
+  }, [socketRef]);
 
   return (
     <Html center position={[0, 0, 0]} style={{ pointerEvents: 'none' }}>
-      <div
-        style={{
-          width: '420px',
-          minHeight: '180px',
-          background: 'rgba(173, 216, 230, 0.92)',
-          backdropFilter: 'blur(12px) saturate(1.1)',
-          borderRadius: '20px',
-          border: '1px solid rgba(255,255,255,0.5)',
-          boxShadow:
-            '0 12px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.4)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '1rem',
-          padding: '2.25rem 2rem',
-          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
-          color: '#1a1a2e',
-          pointerEvents: 'auto',
-        }}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
+      <div className="overlay-container" onPointerDown={(e) => e.stopPropagation()}>
         {!roomPlayer ? (
-          <>
-            <label
-              style={{
-                fontSize: '1.2rem',
-                fontWeight: 700,
-                color: '#1a1a2e',
-                letterSpacing: '-0.01em',
-              }}
-            >
-              Enter Room
-            </label>
-
-            <input
-              id="enterRoomId"
-              type="text"
-              value={roomId}
-              onChange={(e) => setRoomId(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleJoin();
-              }}
-              placeholder="Room ID"
-              disabled={loading}
-              autoFocus
-              style={inputStyle}
-              onFocus={onInputFocus}
-              onBlur={onInputBlur}
-            />
-
-            <input
-              id="enterPlayerName"
-              type="text"
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleJoin();
-              }}
-              placeholder="Nickname"
-              disabled={loading}
-              style={inputStyle}
-              onFocus={onInputFocus}
-              onBlur={onInputBlur}
-            />
-
-            {error && (
-              <span
-                style={{
-                  color: '#fa4343',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textAlign: 'center',
-                }}
-              >
-                {error}
-              </span>
-            )}
-            {loading && (
-              <span style={{ color: '#555', fontSize: '0.85rem', fontWeight: 500 }}>
-                Joining room...
-              </span>
-            )}
-
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
-              <button
-                onClick={() => void handleJoin()}
-                disabled={loading}
-                style={{
-                  padding: '0.6rem 2rem',
-                  fontSize: '1rem',
-                  fontWeight: 700,
-                  borderRadius: '12px',
-                  border: 'none',
-                  background: '#fc7f03',
-                  color: '#fff',
-                  cursor: loading ? 'default' : 'pointer',
-                  opacity: loading ? 0.6 : 1,
-                  boxShadow: '0 4px 14px rgba(252, 127, 3, 0.35)',
-                  transition: 'transform 0.15s, box-shadow 0.15s, opacity 0.15s',
-                }}
-                onMouseEnter={(e) => {
-                  if (!loading) {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(252, 127, 3, 0.45)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 4px 14px rgba(252, 127, 3, 0.35)';
-                }}
-              >
-                Join
-              </button>
-              <button
-                onClick={handleClose}
-                disabled={loading}
-                style={{
-                  padding: '0.6rem 2rem',
-                  fontSize: '1rem',
-                  fontWeight: 700,
-                  borderRadius: '12px',
-                  border: '2px solid rgba(26, 26, 46, 0.15)',
-                  background: 'rgba(255,255,255,0.4)',
-                  color: '#1a1a2e',
-                  cursor: loading ? 'default' : 'pointer',
-                  opacity: loading ? 0.6 : 1,
-                  transition: 'transform 0.15s, background 0.15s',
-                }}
-                onMouseEnter={(e) => {
-                  if (!loading) {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.65)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.4)';
-                }}
-              >
-                Back
-              </button>
-            </div>
-          </>
+          <EnterRoomForm
+            roomId={roomId}
+            playerName={playerName}
+            loading={loading}
+            error={error}
+            dispatch={dispatch}
+            onJoin={handleJoin}
+            onClose={handleClose}
+          />
         ) : (
-          <>
-            <span
-              style={{
-                fontSize: '1.3rem',
-                fontWeight: 800,
-                color: '#fa4343',
-                letterSpacing: '-0.01em',
-              }}
-            >
-              Joined!
-            </span>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                background: 'rgba(255,255,255,0.55)',
-                padding: '0.5rem 1rem',
-                borderRadius: '12px',
-                border: '1px solid rgba(26, 26, 46, 0.1)',
-                fontSize: '0.95rem',
-                color: '#1a1a2e',
-              }}
-            >
-              <span>
-                Room: <strong style={{ fontWeight: 700 }}>{roomPlayer.roomId}</strong>
-              </span>
-            </div>
-
-            <span
-              style={{
-                fontSize: '0.9rem',
-                color: '#555',
-                fontWeight: 500,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-              }}
-            >
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  background: '#4caf50',
-                  animation: 'enterPulse 2s infinite',
-                }}
-              />
-              Waiting for opponent...
-            </span>
-
-            <style>{`
-              @keyframes enterPulse {
-                0% { opacity: 1; transform: scale(1); }
-                50% { opacity: 0.5; transform: scale(1.2); }
-                100% { opacity: 1; transform: scale(1); }
-              }
-            `}</style>
-
-            <button
-              onClick={() => void handleLeave()}
-              style={{
-                marginTop: '0.25rem',
-                padding: '0.5rem 1.75rem',
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                borderRadius: '12px',
-                border: '2px solid rgba(250, 67, 67, 0.3)',
-                background: 'rgba(250, 67, 67, 0.08)',
-                color: '#fa4343',
-                cursor: 'pointer',
-                transition: 'transform 0.15s, background 0.15s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.background = 'rgba(250, 67, 67, 0.15)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.background = 'rgba(250, 67, 67, 0.08)';
-              }}
-            >
-              Leave Room
-            </button>
-          </>
+          <RoomJoinedResult roomPlayer={roomPlayer} onLeave={handleLeave} />
         )}
       </div>
     </Html>

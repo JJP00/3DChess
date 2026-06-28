@@ -1,11 +1,32 @@
 import { Outlines, Text3D, useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import CreateRoomOverlay from '../components/CreateRoomOverlay.tsx';
 import EnterRoomOverlay from '../components/EnterRoomOverlay.tsx';
+
+type HoverAction =
+  | { type: 'hoverCreate'; value: boolean }
+  | { type: 'hoverEnter'; value: boolean }
+  | { type: 'hoverExplore'; value: boolean };
+
+function hoverReducer(
+  state: { create: boolean; enter: boolean; explore: boolean },
+  action: HoverAction,
+) {
+  switch (action.type) {
+    case 'hoverCreate':
+      return { ...state, create: action.value };
+    case 'hoverEnter':
+      return { ...state, enter: action.value };
+    case 'hoverExplore':
+      return { ...state, explore: action.value };
+    default:
+      return state;
+  }
+}
 
 function cameraDistanceForHeight(height: number, fovRad: number) {
   return height / 2 / Math.tan(fovRad / 2);
@@ -22,9 +43,10 @@ export default function MainMenu() {
   };
   const { camera, size } = useThree();
   const navigate = useNavigate();
-  const [hovered1, setHover1] = useState(false);
-  const [hovered2, setHover2] = useState(false);
-  const [hovered3, setHover3] = useState(false);
+  const [{ create: hovered1, enter: hovered2, explore: hovered3 }, hoverDispatch] = useReducer(
+    hoverReducer,
+    { create: false, enter: false, explore: false },
+  );
   const [showCreateRoom, setShowCreateRoom] = useState(false);
   const [showEnterRoom, setShowEnterRoom] = useState(false);
   const target = useRef({ px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0 });
@@ -73,7 +95,7 @@ export default function MainMenu() {
     return () => {
       tl.kill();
     };
-  }, [(camera as THREE.PerspectiveCamera).fov, size]);
+  }, [camera, size]);
 
   useFrame(() => {
     const t = target.current;
@@ -124,9 +146,9 @@ export default function MainMenu() {
             onClick={() => setShowCreateRoom(true)}
             onPointerOver={(e) => {
               e.stopPropagation();
-              setHover1(true);
+              hoverDispatch({ type: 'hoverCreate', value: true });
             }}
-            onPointerOut={(e) => setHover1(false)}
+            onPointerOut={() => hoverDispatch({ type: 'hoverCreate', value: false })}
             position={[-0.5, 0.1, 0.5]}
             rotation={[-Math.PI / 3, 0, 0]}
           >
@@ -147,9 +169,9 @@ export default function MainMenu() {
             onClick={() => setShowEnterRoom(true)}
             onPointerOver={(e) => {
               e.stopPropagation();
-              setHover2(true);
+              hoverDispatch({ type: 'hoverEnter', value: true });
             }}
-            onPointerOut={(e) => setHover2(false)}
+            onPointerOut={() => hoverDispatch({ type: 'hoverEnter', value: false })}
             position={[-1, 0.1, 2.5]}
             rotation={[-Math.PI / 3, 0, 0]}
           >
@@ -170,9 +192,9 @@ export default function MainMenu() {
             onClick={() => {}}
             onPointerOver={(e) => {
               e.stopPropagation();
-              setHover3(true);
+              hoverDispatch({ type: 'hoverExplore', value: true });
             }}
-            onPointerOut={(e) => setHover3(false)}
+            onPointerOut={() => hoverDispatch({ type: 'hoverExplore', value: false })}
             position={[-2.5, 0.1, 4.5]}
             rotation={[-Math.PI / 3, 0, 0]}
           >

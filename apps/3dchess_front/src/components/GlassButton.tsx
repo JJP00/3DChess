@@ -57,7 +57,7 @@ export default function GlassButton({
       format: THREE.RGBAFormat,
       generateMipmaps: true,
     });
-  }, []);
+  }, [size.width, size.height]);
 
   const rtBlurH = useMemo(() => {
     return new THREE.WebGLRenderTarget(size.width, size.height, {
@@ -65,7 +65,7 @@ export default function GlassButton({
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
     });
-  }, []);
+  }, [size.width, size.height]);
 
   const rtBlurV = useMemo(() => {
     return new THREE.WebGLRenderTarget(size.width, size.height, {
@@ -73,7 +73,7 @@ export default function GlassButton({
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
     });
-  }, []);
+  }, [size.width, size.height]);
 
   const orthoCamera = useMemo(() => new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), []);
 
@@ -92,7 +92,7 @@ export default function GlassButton({
       },
       glslVersion: THREE.GLSL3,
     });
-  }, []);
+  }, [size.width, size.height, frost, radius]);
 
   const blurScene = useMemo(() => {
     const scene = new THREE.Scene();
@@ -111,7 +111,7 @@ export default function GlassButton({
       u_opacity: { value: opacity },
       u_opacityColor: { value: new THREE.Color(opacityColor) },
     }),
-    [],
+    [size.width, size.height, width, height, refraction, radius, opacity, opacityColor],
   );
 
   useEffect(() => {

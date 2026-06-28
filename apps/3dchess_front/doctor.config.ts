@@ -7,12 +7,15 @@ export default {
       {
         files: [
           'src/Experience.tsx',
+          'src/Screens/MainMenu.tsx',
           'src/components/AnimatedPiece.tsx',
+          'src/components/GlassButton.tsx',
+          'src/components/GlassPanel.tsx',
           'src/components/SquareHighlight.tsx',
           'src/components/PawnPromotion.tsx',
           'src/components/Chessboard.tsx',
         ],
-        rules: ['react-doctor/no-unknown-property'],
+        rules: ['react-doctor/no-unknown-property', 'react/no-unknown-property'],
       },
       {
         files: [
