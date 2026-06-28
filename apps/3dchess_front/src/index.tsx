@@ -14,10 +14,10 @@ root.render(
     dpr={[1, 2]}
     gl={{ alpha: true }}
     camera={{
-      fov: 80,
+      fov: 60,
       near: 0.1,
       far: 200,
-      position: [0, 8, -11],
+      position: [0, 8, 11],
     }}
   >
     <Experience />

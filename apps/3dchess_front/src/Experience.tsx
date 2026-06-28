@@ -1,11 +1,11 @@
-import { OrbitControls } from '@react-three/drei';
 import { Perf } from 'r3f-perf';
-import { Suspense, useEffect, useRef, useState, ElementRef } from 'react';
-import Chessboard, { type GameState } from './components/Chessboard.tsx';
+import { Suspense, useEffect, useState } from 'react';
+import Chessboard from './components/Chessboard.tsx';
 import { useControls } from 'leva';
 import { useThree } from '@react-three/fiber';
-import CameraSnap from './components/CameraSnap.tsx';
 import * as THREE from 'three';
+import { GameState } from './types/Gamestate.ts';
+import MainMenu from './components/MainMenu.tsx';
 
 function WireframeToggle({ enabled }: { enabled: boolean }) {
   const scene = useThree((state) => state.scene);
@@ -21,7 +21,6 @@ function WireframeToggle({ enabled }: { enabled: boolean }) {
 }
 
 export default function Experience() {
-  const controlsRef = useRef<ElementRef<typeof OrbitControls>>(null);
   const [turn, setTurn] = useState<'w' | 'b'>('w');
   const [gameState, setGameState] = useState<GameState>({
     isCheckmate: false,
@@ -31,39 +30,40 @@ export default function Experience() {
     isCheck: false,
   });
 
-  const { wireframe, snapEnabled } = useControls({
+  // const { width, height, frost, refraction, radius, opacity, opacityColor } = useControls('Glass', {
+  //   width: { value: 4, min: 1, max: 10, step: 0.1 },
+  //   height: { value: 1.5, min: 0.5, max: 5, step: 0.1 },
+  //   frost: { value: 0.04, min: 0, max: 1.0, step: 0.001 },
+  //   refraction: { value: 0.1, min: 0, max: 0.5, step: 0.01 },
+  //   radius: { value: 0.3, min: 0.0, max: 0.5, step: 0.001 },
+  //   opacity: { value: 0, min: 0, max: 1, step: 0.01 },
+  //   opacityColor: '#ffffff',
+  // });
+  const { wireframe } = useControls({
     wireframe: false,
-    snapEnabled: false,
   });
 
   return (
     <>
       <Perf position="top-left" />
 
-      <OrbitControls makeDefault ref={controlsRef} />
-
-      <CameraSnap controlsRef={controlsRef} enabled={snapEnabled} />
-
-      <directionalLight
-        castShadow
-        position={[-3, 3, 1]}
-        intensity={4.5}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-near={0.1}
-        shadow-camera-far={20}
-        shadow-camera-top={5}
-        shadow-camera-right={5}
-        shadow-camera-bottom={-5}
-        shadow-camera-left={-5}
-        shadow-normalBias={0.03}
-      />
-      <ambientLight intensity={1.5} />
-
       <WireframeToggle enabled={wireframe} />
-
       <Suspense>
-        <Chessboard onTurnChange={setTurn} onGameStateChange={setGameState} />
+        <MainMenu></MainMenu>
+        <Chessboard onTurnChange={setTurn} onGameStateChange={setGameState} visible={false} />
       </Suspense>
+
+      {/*<GlassButton
+        width={width}
+        height={height}
+        frost={frost}
+        refraction={refraction}
+        radius={radius}
+        opacity={opacity}
+        opacityColor={opacityColor}
+        text={'buttonText'}
+        onClick={() => {}}
+      />*/}
     </>
   );
 }
