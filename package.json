@@ -1,32 +1,32 @@
 {
-  "name": "threejs-journey-exercise",
+  "name": "3dchess",
+  "version": "0.0.1",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "doctor": "npx react-doctor@latest"
-  },
+  "description": "3D Chess monorepo",
+  "workspaces": [
+    "apps/*",
+    "libs/*"
+  ],
   "devDependencies": {
-    "@types/react": "^19.2.15",
-    "@types/react-dom": "^19.2.3",
-    "@types/three": "^0.184.1",
-    "@vitejs/plugin-react": "4.3",
-    "typescript": "^6.0.3",
-    "vite": "^6.2.2",
-    "vite-plugin-restart": "^0.4.2"
+    "husky": "^9.1.7",
+    "prettier": "^3.8.4"
   },
-  "dependencies": {
-    "@react-three/drei": "^10.0.4",
-    "@react-three/fiber": "^9.1.0",
-    "chess.js": "^1.4.0",
-    "leva": "~0.10.1",
-    "maath": "^0.10.8",
-    "r3f-perf": "^7.2.3",
-    "react": "19.0",
-    "react-dom": "19.0",
-    "three": "^0.174.0",
-    "vite-plugin-glsl": "^1.6.0"
+  "scripts": {
+    "dev:front": "npm run dev --workspace=3dchess_front",
+    "dev:back": "npm run dev --workspace=3dchess_back",
+    "dev": "npm run dev --workspaces --if-present",
+    "build:front": "npm run build --workspace=3dchess_front",
+    "build:back": "npm run build --workspace=3dchess_back",
+    "build": "npm run build --workspaces --if-present",
+    "test:back": "npm run test --workspace=3dchess_back",
+    "test:e2e": "npm run test:e2e --workspace=3dchess_back",
+    "lint:front": "npm run lint --workspace=3dchess_front",
+    "lint:back": "npm run lint --workspace=3dchess_back",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .prettierignore",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .prettierignore",
+    "lint": "npm run lint:front && npm run lint:back",
+    "lint:fix": "npm run lint:front -- --fix && npm run lint:back -- --fix",
+    "prepare": "husky"
   }
 }

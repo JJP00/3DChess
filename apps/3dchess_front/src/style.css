@@ -1,0 +1,341 @@
+html,
+body,
+#root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: lightblue;
+}
+
+/* ── Overlay shared styles ───────────────────────────────── */
+
+.overlay-container {
+  width: 420px;
+  min-height: 180px;
+  background: rgba(173, 216, 230, 0.92);
+  backdrop-filter: blur(8px) saturate(1.1);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2.25rem 2rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  color: #1a1a2e;
+  pointer-events: auto;
+}
+
+.overlay-label {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #1a1a2e;
+  letter-spacing: -0.01em;
+}
+
+.overlay-input {
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+  border-radius: 12px;
+  border: 2px solid rgba(26, 26, 46, 0.12);
+  background: rgba(255, 255, 255, 0.65);
+  color: #1a1a2e;
+  outline: none;
+  text-align: center;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.overlay-input:focus {
+  border-color: rgba(252, 127, 3, 0.6);
+  box-shadow: 0 0 0 3px rgba(252, 127, 3, 0.15);
+}
+
+.overlay-error-text {
+  color: #fa4343;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.overlay-loading-text {
+  color: #555;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.overlay-btn-row {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.25rem;
+}
+
+.overlay-btn-primary {
+  padding: 0.6rem 2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 12px;
+  border: none;
+  background: #fc7f03;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(252, 127, 3, 0.35);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    opacity 0.15s;
+  cursor: pointer;
+}
+
+.overlay-btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(252, 127, 3, 0.45);
+}
+
+.overlay-btn-primary:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.overlay-btn-secondary {
+  padding: 0.6rem 2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 12px;
+  border: 2px solid rgba(26, 26, 46, 0.15);
+  background: rgba(255, 255, 255, 0.4);
+  color: #1a1a2e;
+  transition:
+    transform 0.15s,
+    background 0.15s;
+  cursor: pointer;
+}
+
+.overlay-btn-secondary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.overlay-btn-secondary:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.overlay-btn-danger {
+  margin-top: 0.25rem;
+  padding: 0.5rem 1.75rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 12px;
+  border: 2px solid rgba(250, 67, 67, 0.3);
+  background: rgba(250, 67, 67, 0.08);
+  color: #fa4343;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    background 0.15s;
+}
+
+.overlay-btn-danger:hover {
+  transform: translateY(-2px);
+  background: rgba(250, 67, 67, 0.15);
+}
+
+.overlay-success-text {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fa4343;
+  letter-spacing: -0.01em;
+}
+
+.overlay-room-id {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(255, 255, 255, 0.55);
+  padding: 0.5rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(26, 26, 46, 0.1);
+  font-size: 0.95rem;
+  color: #1a1a2e;
+}
+
+.overlay-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.15s;
+  background: rgba(252, 127, 3, 0.12);
+  color: #fc7f03;
+}
+
+.overlay-copy-btn:hover {
+  transform: scale(1.08);
+}
+
+.overlay-copy-btn.copied {
+  background: rgba(76, 175, 80, 0.15);
+  color: #4caf50;
+}
+
+.overlay-waiting-text {
+  font-size: 0.9rem;
+  color: #555;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+@keyframes overlay-pulse {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.overlay-waiting-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4caf50;
+  animation: overlay-pulse 2s infinite;
+}
+
+/* ── In-game HTML overlays ────────────────────────────────── */
+
+.camera-controls {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  pointer-events: auto;
+}
+
+.camera-controls .overlay-btn-secondary {
+  margin: 0;
+}
+
+.camera-snap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 12px;
+  border: 2px solid rgba(26, 26, 46, 0.15);
+  background: rgba(255, 255, 255, 0.5);
+  color: #1a1a2e;
+  cursor: pointer;
+  user-select: none;
+}
+
+.camera-snap-toggle input {
+  cursor: pointer;
+}
+
+.game-actions {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  pointer-events: auto;
+}
+
+.game-actions .overlay-btn-primary,
+.game-actions .overlay-btn-secondary {
+  margin: 0;
+}
+
+.game-actions-info {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1a1a2e;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
+  border: 1px solid rgba(26, 26, 46, 0.1);
+}
+
+.game-over-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+
+.game-over-panel {
+  width: 420px;
+  padding: 32px;
+  background: rgba(20, 20, 25, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  text-align: center;
+  color: #e4e1dc;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.game-over-panel h1 {
+  font-size: 28px;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.game-over-panel p {
+  color: #8b8b8b;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.game-over-panel .overlay-btn-primary {
+  margin-top: 0.5rem;
+}
