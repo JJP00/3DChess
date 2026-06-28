@@ -50,8 +50,12 @@ export default function MainMenu() {
   const [showCreateRoom, setShowCreateRoom] = useState(false);
   const [showEnterRoom, setShowEnterRoom] = useState(false);
   const target = useRef({ px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0 });
+  const hasAnimated = useRef(false);
 
   useEffect(() => {
+    if (hasAnimated.current) return;
+    hasAnimated.current = true;
+
     const fovRad = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
     const aspect = size.width / size.height;
 
@@ -189,7 +193,7 @@ export default function MainMenu() {
             Enter Room
           </Text3D>
           <mesh //explore hitbox
-            onClick={() => {}}
+            onClick={() => void navigate('/play?mode=local')}
             onPointerOver={(e) => {
               e.stopPropagation();
               hoverDispatch({ type: 'hoverExplore', value: true });

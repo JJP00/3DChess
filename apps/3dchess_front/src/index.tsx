@@ -3,26 +3,30 @@ import ReactDOM from 'react-dom/client';
 import { Canvas } from '@react-three/fiber';
 import { BrowserRouter } from 'react-router-dom';
 import Experience from './Experience.tsx';
+import { GameContextProvider } from './context/GameContext.tsx';
+import DomOverlays from './components/DomOverlays.tsx';
 
 const rootElement = document.querySelector('#root');
 if (!rootElement) throw new Error('Root element not found');
 
 const root = ReactDOM.createRoot(rootElement);
 
+const DPR: [number, number] = [1, 2];
+const GL_CONFIG = { alpha: true };
+const CAMERA_CONFIG = {
+  fov: 60,
+  near: 0.1,
+  far: 200,
+  position: [-2, 2, 8] as [number, number, number],
+};
+
 root.render(
   <BrowserRouter>
-    <Canvas
-      shadows
-      dpr={[1, 2]}
-      gl={{ alpha: true }}
-      camera={{
-        fov: 60,
-        near: 0.1,
-        far: 200,
-        position: [-2, 2, 8],
-      }}
-    >
-      <Experience />
-    </Canvas>
+    <GameContextProvider>
+      <Canvas shadows dpr={DPR} gl={GL_CONFIG} camera={CAMERA_CONFIG}>
+        <Experience />
+      </Canvas>
+      <DomOverlays />
+    </GameContextProvider>
   </BrowserRouter>,
 );

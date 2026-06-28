@@ -564,3 +564,444 @@ For a TFM, full user registration is out of scope. Identity is UUID-based:
 - Leave game authorization
 
 No token system is implemented. The `POST /games/:id/leave` endpoint uses `playerId` for authorization (only the white player can leave a waiting game).
+
+---
+
+# 3D Chess — Frontend Implementation
+
+## Architecture Overview
+
+The frontend is a single-page React 19 application rendered with React Three Fiber (R3F). The 3D scene lives inside `<Canvas>`, while HTML overlays (menus, buttons, game-over screen) are rendered as a **sibling** of `<Canvas>` via a `<DomOverlays>` component. This separation is critical: R3F uses a custom reconciler that maps JSX elements to THREE.js objects, so HTML elements (`<button>`, `<div>`) inside `<Canvas>` crash with `R3F: Button is not part of the THREE namespace`.
+
+### App Tree
+
+```
+index.tsx
+├── <BrowserRouter>
+│   └── <GameContextProvider>              # Global state (session, socket, UI state)
+│       ├── <Canvas>                       # R3F — 3D only, no HTML
+│       │   └── <Experience>
+│       │       └── <Routes>
+│       │           ├── "/" → <MainMenu>   # 3D title + lobby overlays (drei <Html>)
+│       │           └── "/play" → <GameScene>
+│       │               └── <Chessboard>   # 3D board, pieces, camera
+│       └── <DomOverlays>                  # HTML sibling — reads context + route
+│           ├── <CameraControls>           # Reset camera + snap toggle
+│           ├── <GameActions>              # Resign / draw buttons (online only)
+│           └── <GameOverScreen>           # Result modal (online only)
+```
+
+### Key Design Decision: Canvas/DOM Split
+
+All HTML overlays are rendered **outside** `<Canvas>` through `<DomOverlays>`. Shared state (turn, game state, camera controls ref, snap toggle) flows through `GameContext` — the 3D components write to it, the DOM components read from it. This avoids both the R3F reconciler crash and the need for `createPortal` workarounds.
+
+---
+
+## Module Structure
+
+```
+apps/3dchess_front/src/
+├── index.tsx                        # React root — Canvas + DomOverlays + providers
+├── Experience.tsx                   # Router — / → MainMenu, /play → GameScene
+├── style.css                        # Global styles + overlay panel CSS
+├── index.html                       # Vite entry (inside src/, not workspace root)
+├── context/
+│   └── GameContext.tsx              # Session/socket/UI state provider + hook
+├── Screens/
+│   ├── MainMenu.tsx                 # 3D title screen + GSAP camera intro + lobby
+│   └── GameScene.tsx                # Game route — renders <Chessboard> only
+├── components/
+│   ├── Chessboard.tsx               # Core: board, pieces, move logic, WS listeners
+│   ├── AnimatedPiece.tsx            # Individual piece with lerp animation
+│   ├── SquareHighlight.tsx          # Shader-based move/check highlight
+│   ├── PawnPromotion.tsx            # 3D promotion UI (drei <Html>)
+│   ├── CameraSnap.tsx               # R3F — orbit angle snapping after drag
+│   ├── GameCameraIntro.tsx          # R3F — GSAP fly-in animation on game start
+│   ├── TurnIndicator.tsx            # 3D text showing current turn
+│   ├── GlassPanel.tsx               # Frosted glass post-processing
+│   ├── GlassButton.tsx              # Interactive glass button
+│   ├── CreateRoomOverlay.tsx        # 3D overlay — create room → waiting → navigate
+│   ├── EnterRoomOverlay.tsx         # 3D overlay — join room → waiting → navigate
+│   ├── DomOverlays.tsx              # HTML sibling — route-aware overlay dispatcher
+│   ├── CameraControls.tsx           # HTML — reset camera + snap toggle
+│   ├── GameActions.tsx              # HTML — resign/draw offer/accept/decline
+│   └── GameOverScreen.tsx           # HTML — result display + return to menu
+├── types/
+│   ├── Piece.ts                     # Piece interface (id, geometry, material, pos, color)
+│   ├── Gamestate.ts                 # Local GameState (5 booleans for UI)
+│   └── Interactionstate.ts          # Selection UI state (selectedId, highlights, promoting)
+├── data/
+│   ├── initialPieces.ts             # Builds 32-piece array from GLTF nodes
+│   └── promotionPieces.ts           # 4 promo piece options + geometry resolver
+├── utils/
+│   ├── fenTranslation.ts            # cardinalToSquare / squareToCardinal
+│   ├── fenToPieces.ts               # FEN string → Piece[] (for reconnection)
+│   ├── moveExecution.ts             # computeNextPieces()
+│   ├── captureLogic.ts              # resolveCapture() — normal + en passant
+│   ├── castleLogic.ts               # resolveCastling() — rook movement
+│   └── cameraFit.ts                 # FOV-based board-fitting camera math
+├── services/
+│   ├── socket.ts                    # connectToGame + type-safe emit helpers
+│   ├── api.ts                       # REST API functions (6 endpoints)
+│   └── apiTypes.ts                  # Local API type definitions
+└── shaders/
+    └── squareHighlights/            # GLSL .vert.glsl + .frag.glsl
+```
+
+---
+
+## Game State Architecture
+
+### Three State Layers
+
+| Layer                     | Type             | Location                         | Purpose                                                     |
+| ------------------------- | ---------------- | -------------------------------- | ----------------------------------------------------------- |
+| **Logical (chess.js)**    | `Chess` instance | `Chessboard.tsx` `useRef<Chess>` | Rule validation, turn enforcement, PGN/FEN                  |
+| **Visual (pieces array)** | `Piece[]`        | `Chessboard.tsx` `useState`      | 3D rendering — positions, geometry, material                |
+| **Session (shared)**      | `GameSession`    | `GameContext.tsx`                | Cross-component: roomId, playerId, color, connection status |
+
+The logical and visual states are kept in sync by hand — any chess.js-driven feature must update BOTH. The session state is shared across the Canvas/DOM boundary via React Context.
+
+### GameContext
+
+`GameContext.tsx` is the central state hub. It carries:
+
+```typescript
+interface GameSession {
+  roomId: string | null;
+  playerId: string | null;
+  playerColor: PlayerColor | null;       // 'w' | 'b'
+  gameState: SharedGameState | null;     // from @3dchess/shared (server state)
+  connectionStatus: ConnectionStatus;    // 'idle' | 'connecting' | 'waiting' | 'playing'
+  drawOfferStatus: DrawOfferStatus;      // 'none' | 'offered' | 'received'
+}
+
+interface GameContextValue {
+  session: GameSession;
+  socket: GameSocket | null;
+  setSession: (patch: Partial<GameSession>) => void;
+  setSocket: (s: GameSocket | null) => void;
+  clearSession: () => void;
+  // UI state shared across Canvas/DOM boundary:
+  turn: 'w' | 'b';
+  localGameState: GameState;             // 5 booleans for UI
+  snapEnabled: boolean;
+  showGameOver: boolean;
+  controlsRef: React.RefObject<...>;     // OrbitControls ref
+  setTurn / setLocalGameState / setSnapEnabled / setShowGameOver;
+}
+```
+
+`clearSession()` disconnects the socket and resets all state to initial values. The provider wraps the entire app (inside `<BrowserRouter>`, outside `<Canvas>`) so both 3D and HTML components can access it.
+
+---
+
+## Game Modes
+
+| Mode       | Trigger                                 | URL                 | Behavior                                                    |
+| ---------- | --------------------------------------- | ------------------- | ----------------------------------------------------------- |
+| **Local**  | MainMenu → "Explore"                    | `/play?mode=local`  | Two players, same screen. No socket. Moves applied locally. |
+| **Online** | MainMenu → "Create Room" / "Enter Room" | `/play?mode=online` | REST create/join → WS connect → server-authoritative moves. |
+
+`GameScene` reads the `mode` query param and builds a `MultiplayerConfig` only for online mode. `Chessboard` receives `multiplayer={undefined}` for local, `multiplayer={{socket, playerColor, roomId, playerId}}` for online.
+
+---
+
+## Dual-Mode Chessboard
+
+`Chessboard.tsx` is the core component, handling both local and online play. The mode is determined by the `multiplayer` prop — when absent, local behavior applies.
+
+### Local Mode (unchanged from original)
+
+1. Click piece → validate via chess.js → highlight legal moves
+2. Click target → `chessGame.move({from, to})` → `computeNextPieces()` → update visual state
+3. Promotion: show `PawnPromotion` UI → user picks → `chessGame.move({from, to, promotion})` → swap geometry
+
+### Online Mode
+
+**Key principle**: The server is authoritative. The client's chess.js is for optimistic UI validation only. Moves are applied ONLY when `room:move` arrives from the server — never on local click alone.
+
+#### Move Flow (Online)
+
+```
+Player clicks piece → validate locally (chess.js) → highlight moves
+Player clicks target → sendMove(socket, {roomId, playerId, from, to})
+  → awaitingServer = true (board disabled)
+  → clearSelection (deselect piece)
+Server validates → broadcasts room:move (MoveResult) to ALL clients
+ALL clients receive room:move:
+  → chessGame.move(san) — apply via SAN to get full Move object
+  → find piece at move.from (by position matching)
+  → computeNextPieces() — move piece visually
+  → if promotion: swap geometry/material via getPromotionPieceData
+  → awaitingServer = false (board re-enabled)
+  → update turn + emitGameState
+```
+
+#### Turn Guard
+
+```typescript
+const isMyTurn = !multiplayer || (turn === multiplayer.playerColor && !awaitingServer.current);
+```
+
+All click handlers (plane `onClick`, piece `onClick`) return early if `!isMyTurn`. This prevents moving on the opponent's turn or while waiting for server confirmation.
+
+#### Promotion Flow (Online)
+
+```
+Click pawn → validate locally → promotion needed?
+  → show PawnPromotion UI
+  → user picks piece (double-click)
+  → sendMove(socket, {from, to, promotion: 'q'|'r'|'b'|'n'})
+  → await server's room:move (MoveResult includes SAN with =Q)
+  → apply via san → swap piece geometry
+```
+
+The `MoveResult` type from `@3dchess/shared` does not carry a `promotion` field, so remote moves are applied via `san` (e.g. `e8=Q`), which encodes the promotion piece. The resulting `Move` object from chess.js has `.promotion` set, which triggers the geometry swap.
+
+---
+
+## WebSocket Integration
+
+### Socket Layer (`services/socket.ts`)
+
+```typescript
+export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+export const connectToGame = (joinRoomPayload: JoinRoomPayload): GameSocket => { ... };
+export const disconnectFromGame = (socket: GameSocket) => { ... };
+
+// Type-safe emit helpers:
+export const sendMove = (socket, payload: MakeMovePayload) => ...;
+export const sendDrawOffer = (socket, payload: JoinRoomPayload) => ...;
+export const sendDrawResponse = (socket, payload: DrawResponsePayload) => ...;
+export const sendResign = (socket, payload: JoinRoomPayload) => ...;
+export const sendGetGameState = (socket, payload: RoomIdPayload) => ...;
+```
+
+`connectToGame` creates a Socket.IO connection to the `/games` namespace and auto-emits `client:joinRoom` on connect. The socket is stored in `GameContext` so all components can access it.
+
+### Lobby → Game Transition
+
+Both `CreateRoomOverlay` and `EnterRoomOverlay` follow the same pattern:
+
+1. Call REST API (`createGame` / `joinGame`) → get `{roomId, playerId}`
+2. `setSession({ roomId, playerId, playerColor, connectionStatus: 'connecting' })`
+3. `connectToGame({ roomId, playerId })` — attach `room:ready` / `room:waiting` listeners **before** the socket connects (so events are never missed)
+4. On `room:ready`: `setSession({ gameState, connectionStatus: 'playing' })` → `navigate('/play?mode=online')`
+5. On `room:waiting`: `setSession({ gameState, connectionStatus: 'waiting' })`
+6. `setSocket(socket)` — store in context for Chessboard to use
+
+The creator is always White; the joiner is always Black.
+
+### Chessboard WS Listeners
+
+Chessboard registers 7 event listeners in a `useEffect` (only when `multiplayer` is provided):
+
+| Event                    | Handler                   | Action                                                  |
+| ------------------------ | ------------------------- | ------------------------------------------------------- |
+| `room:move`              | `applyRemoteMove`         | Apply move via SAN, update pieces, re-enable board      |
+| `room:resign`            | `handleResign`            | Set game over, show GameOverScreen                      |
+| `room:drawOffer`         | `handleDrawOffer`         | Set `drawOfferStatus: 'received'` (if from opponent)    |
+| `room:drawResponse`      | `handleDrawResponse`      | If `status === 'finished'`: game over; else clear offer |
+| `room:gameStateResponse` | `handleGameStateResponse` | Restore board from FEN (reconnection)                   |
+| `room:error`             | `handleError`             | Re-enable board, log error                              |
+| `room:playerDisconnect`  | `handlePlayerDisconnect`  | Set `connectionStatus: 'waiting'`                       |
+
+All listeners are cleaned up on unmount.
+
+### Draw/Resign Flow
+
+**Resign** (`GameActions.tsx`):
+
+- Button shows confirmation dialog (`window.confirm`)
+- On confirm: `sendResign(socket, { roomId, playerId })`
+- Server broadcasts `room:resign` (GameState) → `handleResign` sets `isGameOver: true`
+
+**Draw offer**:
+
+- Player A clicks "Offer Draw" → `sendDrawOffer()` → `setSession({ drawOfferStatus: 'offered' })`
+- Server sends `room:drawOffer` to opponent only
+- Player B's `handleDrawOffer` sets `drawOfferStatus: 'received'` → UI shows Accept/Decline
+- Player B clicks Accept → `sendDrawResponse({ accept: true })`
+- Server: `respondToDraw()` sets `status = Finished`, `result = Draw` → broadcasts `room:drawResponse` (GameState)
+- Both clients: `handleDrawResponse` checks `gameState.status === GameStatus.Finished` → game over
+
+**Important backend fix**: `Game.getState()` originally derived `gameOver` from `chessBoard.isGameOver()` — chess.js doesn't know about agreement draws, so it returned `false`. Fixed to: `gameOver: chessBoard.isGameOver() || status === GameStatus.Finished`.
+
+---
+
+## Camera System
+
+### Camera Fit Math (`utils/cameraFit.ts`)
+
+Shared utility using FOV-based distance calculation (same technique as `MainMenu.tsx`):
+
+```typescript
+function cameraDistanceForHeight(height, fovRad) {
+  return height / 2 / Math.tan(fovRad / 2);
+}
+function cameraDistanceForWidth(width, fovRad, aspect) {
+  return width / 2 / (Math.tan(fovRad / 2) * aspect);
+}
+
+export function computeBoardCameraFit(fov, aspect, playerColor): CameraFit {
+  const dist = Math.max(
+    cameraDistanceForHeight(8, fovRad) * 1.25, // board height + margin
+    cameraDistanceForWidth(8, fovRad, aspect) * 1.25,
+  );
+  // White: behind own pieces → [0, 4.5, -4-dist]
+  // Black: behind own pieces → [0, 4.5, 4+dist]
+  // Local: top-down → [0, 6+dist, 0.01] (tiny Z avoids polar singularity)
+}
+```
+
+### Game Start Animation (`GameCameraIntro.tsx`)
+
+R3F component inside `<Canvas>`. On mount:
+
+1. Captures the camera's current position (wherever MainMenu left it)
+2. Calls `computeBoardCameraFit()` with the camera's FOV + viewport aspect
+3. Disables `OrbitControls` during animation
+4. GSAP animates a `target` ref over 2s with `power3.inOut` easing to the fitted position
+5. `useFrame` applies `target` to `camera.position` + `controls.target` each frame
+6. On complete: re-enables `OrbitControls`, syncs target to `[0, 0, 0]`
+
+### Reset Camera (`CameraControls.tsx`)
+
+HTML component outside `<Canvas>`. Uses `requestAnimationFrame` (not `useFrame`) since it's in the DOM tree:
+
+- Reads camera FOV from `controlsRef.current.object`
+- Computes fit via `computeBoardCameraFit()` with `window.innerWidth/innerHeight` for aspect
+- Lerp-animates camera position + controls target to the fitted position
+
+### Snap Toggle (`CameraSnap.tsx`)
+
+R3F component that snaps the orbit angle to 45° increments after the user finishes dragging. Enabled/disabled via the Snap checkbox in `CameraControls`.
+
+### Canvas Props Stability (`index.tsx`)
+
+Canvas props (`dpr`, `gl`, `camera`) are extracted to module-level constants. This prevents R3F from recreating the camera on every `GameContextProvider` re-render (which would reset the camera and retrigger animations).
+
+---
+
+## FEN Restoration (`utils/fenToPieces.ts`)
+
+Converts a FEN string (from server `GameState.fen`) into a `Piece[]` array for rendering. Used for:
+
+- Reconnection via `room:gameStateResponse`
+- Restoring board state after server-side events
+
+**Algorithm**:
+
+1. Parse FEN placement field (rank 8 → rank 1)
+2. For each piece character: determine color (case), type (letter), 3D position (`squareToCardinal`)
+3. Assign piece IDs matching the `castleLogic` / `captureLogic` expectations:
+   - Rooks on home squares: `wRook1` (a1), `wRook2` (h1), `bRook1` (a8), `bRook2` (h8) — required for castling
+   - Promoted rooks: `wRook3`, `wRook4`, etc.
+   - Pawns: `wPawn0..7`, `bPawn0..7` (sequential)
+   - King: `wKing` / `bKing` (single)
+   - Queen: first is `wQueen`, extras are `wQueen2`, `wQueen3`
+4. Apply correct geometry (from GLTF nodes) + material (Lights/Darks) + rotation (black knights/bishops flipped)
+
+---
+
+## Coordinate System
+
+Defined in `utils/fenTranslation.ts`:
+
+| Direction | Range          | Mapping             |
+| --------- | -------------- | ------------------- |
+| X (file)  | `3.5` → `-3.5` | files `a` → `h`     |
+| Y         | `0.03`         | above board surface |
+| Z (rank)  | `-3.5` → `3.5` | ranks `1` → `8`     |
+
+```typescript
+cardinalToSquare(x, z): Square  // [3.5, -3.5] → "a1"
+squareToCardinal(square): [x, z] // "a1" → [3.5, -3.5]
+```
+
+All coordinate conversions must go through these functions — never hand-derive.
+
+---
+
+## Piece IDs
+
+| Piece  | White IDs                    | Black IDs                    |
+| ------ | ---------------------------- | ---------------------------- |
+| Pawn   | `wPawn0..7`                  | `bPawn0..7`                  |
+| Rook   | `wRook1` (a1), `wRook2` (h1) | `bRook1` (a8), `bRook2` (h8) |
+| Knight | `wKnight1`, `wKnight2`       | `bKnight1`, `bKnight2`       |
+| Bishop | `wBishop1`, `wBishop2`       | `bBishop1`, `bBishop2`       |
+| Queen  | `wQueen`                     | `bQueen`                     |
+| King   | `wKing`                      | `bKing`                      |
+
+Rook IDs are position-based (not sequential) because `castleLogic.ts` references them by hardcoded ID: `wRook1` for queenside, `wRook2` for kingside. `fenToPieces` assigns these IDs based on home squares.
+
+---
+
+## Interaction State
+
+A `useReducer` manages selection UI state separately from game state:
+
+```typescript
+interface InteractionState {
+  selectedId: string | null; // Currently selected piece
+  highlightedSquares: Square[]; // Legal move targets
+  promoting: boolean; // Show promotion UI?
+}
+
+type InteractionAction = 'select' | 'deselect' | 'promote';
+```
+
+Actions: `select` (pick piece + show moves), `deselect` (clear selection), `promote` (show promotion UI).
+
+---
+
+## Debug UI Removal
+
+The original debug overlays have been removed from the production component tree:
+
+| Removed                               | Replacement                                |
+| ------------------------------------- | ------------------------------------------ |
+| `leva` `useControls({ wireframe })`   | — (removed)                                |
+| `leva` `useControls({ snapEnabled })` | `CameraControls` HTML checkbox via context |
+| `<Perf>` from `r3f-perf`              | — (removed)                                |
+| `<WireframeToggle>` component         | — (removed)                                |
+
+The `leva` and `r3f-perf` packages remain in `package.json` for development use but are not rendered.
+
+---
+
+## Vite Configuration Quirks
+
+| Setting               | Value                       | Effect                                            |
+| --------------------- | --------------------------- | ------------------------------------------------- |
+| `root`                | `'src/'`                    | `index.html` is inside `src/`, not workspace root |
+| `publicDir`           | `'../public/'`              | Static assets in `apps/3dchess_front/public/`     |
+| `build.outDir`        | `'../dist'`                 | Output in `apps/3dchess_front/dist/`              |
+| `vite-plugin-restart` | watches `../public/**`      | Restarts on asset changes                         |
+| `vite-plugin-glsl`    | `.vert.glsl` / `.frag.glsl` | GLSL shader imports                               |
+
+Imports use `.tsx`/`.ts` extensions explicitly (e.g. `import Experience from './Experience.tsx'`). `tsconfig.json` sets `allowImportingTsExtensions: true` + `noEmit: true` — required for Vite. Do not "fix" by removing extensions.
+
+---
+
+## Environment Variables
+
+```
+VITE_BACK_URL=http://localhost
+VITE_BACK_PORT=3000
+```
+
+Defined in `apps/3dchess_front/src/.env`. Used by `api.ts` and `socket.ts` to construct the backend URL.
+
+---
+
+## Known Limitations
+
+1. **Page refresh during online game**: `GameContext` state is in-memory (not persisted). Refreshing loses `roomId`/`playerId`. The `room:gameStateResponse` + `fenToPieces` plumbing is wired for reconnection, but `localStorage` persistence of IDs is not yet implemented (V2 feature).
+
+2. **No spectator mode**: Only two players can join a room.
+
+3. **No chat**: Communication is limited to draw offers and resignations.

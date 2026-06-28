@@ -80,7 +80,13 @@ export class GameRoomGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   @SubscribeMessage(WS.MakeMove)
   async handleMakeMove(client: Socket<ClientToServerEvents, ServerToClientEvents>, body: MoveDTO) {
-    const move = await this.gameService.makeMove(body.roomId, body.playerId, body.from, body.to);
+    const move = await this.gameService.makeMove(
+      body.roomId,
+      body.playerId,
+      body.from,
+      body.to,
+      body.promotion,
+    );
 
     if (move.isLeft())
       return emitWsError(move.value, client, 'Move cannot be executed, try again!');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Piece } from '../class/Piece.ts';
+import { Piece } from '../types/Piece.ts';
 
 export function getInitialPieces(
   nodes: Record<string, THREE.Mesh>,

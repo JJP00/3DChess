@@ -1,7 +1,9 @@
 import {
   ClientToServerEvents,
+  DrawResponsePayload,
   JoinRoomPayload,
   MakeMovePayload,
+  RoomIdPayload,
   ServerToClientEvents,
   WS,
 } from '@3dchess/shared';
@@ -26,4 +28,26 @@ export const connectToGame = (joinRoomPayload: JoinRoomPayload): GameSocket => {
 
 export const disconnectFromGame = (socket: GameSocket) => {
   socket.disconnect();
+};
+
+// ── Type-safe emit helpers ──
+
+export const sendMove = (socket: GameSocket, payload: MakeMovePayload) => {
+  socket.emit(WS.MakeMove, payload);
+};
+
+export const sendDrawOffer = (socket: GameSocket, payload: JoinRoomPayload) => {
+  socket.emit(WS.DrawOffer, payload);
+};
+
+export const sendDrawResponse = (socket: GameSocket, payload: DrawResponsePayload) => {
+  socket.emit(WS.DrawResponse, payload);
+};
+
+export const sendResign = (socket: GameSocket, payload: JoinRoomPayload) => {
+  socket.emit(WS.PlayerResign, payload);
+};
+
+export const sendGetGameState = (socket: GameSocket, payload: RoomIdPayload) => {
+  socket.emit(WS.GetGameState, payload);
 };

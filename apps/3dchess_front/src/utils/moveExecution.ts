@@ -1,5 +1,5 @@
 import { Move } from 'chess.js';
-import { Piece } from '../class/Piece.ts';
+import { Piece } from '../types/Piece.ts';
 import { resolveCapture } from './captureLogic.ts';
 import { resolveCastling } from './castleLogic.ts';
 

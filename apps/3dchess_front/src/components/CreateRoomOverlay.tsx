@@ -1,7 +1,10 @@
 import { Html } from '@react-three/drei';
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PlayerColor, WS } from '@3dchess/shared';
 import { createGame, leaveGame } from '../services/api.ts';
-import { connectToGame, disconnectFromGame, type GameSocket } from '../services/socket.ts';
+import { connectToGame } from '../services/socket.ts';
+import { useGameContext } from '../context/GameContext.tsx';
 import type { RoomPlayer } from '../services/apiTypes.ts';
 
 type CreateRoomState = {
@@ -176,9 +179,10 @@ function RoomCreatedResult({ roomPlayer, copied, onCopy, onLeave }: RoomCreatedR
 /* ── Main component ───────────────────────────────────────── */
 
 export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
+  const { setSession, setSocket, clearSession } = useGameContext();
+  const navigate = useNavigate();
   const [state, dispatch] = useReducer(createRoomReducer, initialCreateRoomState);
   const { playerName, loading, error, roomPlayer, copied } = state;
-  const socketRef = useRef<GameSocket | null>(null);
 
   const handleCreate = async () => {
     if (!playerName.trim()) return;
@@ -188,8 +192,23 @@ export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
       const result = await createGame({ playerName: playerName.trim() });
       dispatch({ type: 'setRoomPlayer', value: result });
 
+      setSession({
+        roomId: result.roomId,
+        playerId: result.playerId,
+        playerColor: PlayerColor.White,
+        connectionStatus: 'connecting',
+      });
+
+      // Attach listeners before the socket connects so room:ready is never missed
       const socket = connectToGame({ roomId: result.roomId, playerId: result.playerId });
-      socketRef.current = socket;
+      socket.on(WS.RoomReady, (gameState) => {
+        setSession({ gameState, connectionStatus: 'playing' });
+        void navigate('/play?mode=online');
+      });
+      socket.on(WS.RoomWaiting, (gameState) => {
+        setSession({ gameState, connectionStatus: 'waiting' });
+      });
+      setSocket(socket);
     } catch (e) {
       dispatch({
         type: 'setError',
@@ -215,19 +234,12 @@ export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
     } catch {
       // continue with cleanup even on error
     }
-    if (socketRef.current) {
-      disconnectFromGame(socketRef.current);
-      socketRef.current = null;
-    }
+    clearSession();
     dispatch({ type: 'setRoomPlayer', value: null });
     dispatch({ type: 'setCopied', value: false });
   };
 
   const handleClose = () => {
-    if (socketRef.current) {
-      disconnectFromGame(socketRef.current);
-      socketRef.current = null;
-    }
     onClose();
   };
 
@@ -245,18 +257,6 @@ export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
     };
   }, [roomPlayer]);
 
-  // Mount-only cleanup: socketRef is a stable ref, .current is read
-  // at unmount time (always fresh). disconnectFromGame is a stable import.
-  // oxlint-disable-next-line react-doctor/exhaustive-deps
-  useEffect(() => {
-    return () => {
-      if (socketRef.current) {
-        disconnectFromGame(socketRef.current);
-        socketRef.current = null;
-      }
-    };
-  }, [socketRef]);
-
   return (
     <Html center position={[0, 0, 0]} style={{ pointerEvents: 'none' }}>
       <div className="overlay-container" onPointerDown={(e) => e.stopPropagation()}>
@@ -266,7 +266,7 @@ export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
             loading={loading}
             error={error}
             dispatch={dispatch}
-            onCreate={handleCreate}
+            onCreate={() => void handleCreate()}
             onClose={handleClose}
           />
         ) : (
@@ -274,7 +274,7 @@ export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
             roomPlayer={roomPlayer}
             copied={copied}
             onCopy={handleCopy}
-            onLeave={handleLeave}
+            onLeave={() => void handleLeave()}
           />
         )}
       </div>

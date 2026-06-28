@@ -1,4 +1,4 @@
-import { Piece } from '../class/Piece.ts';
+import { Piece } from '../types/Piece.ts';
 import { squareToCardinal } from './fenTranslation.ts';
 
 export interface CaptureResult {

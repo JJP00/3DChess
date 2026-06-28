@@ -1,46 +1,39 @@
-import { Perf } from 'r3f-perf';
-import { Suspense, useEffect, useState } from 'react';
-import Chessboard from '../components/Chessboard.tsx';
-import { useControls } from 'leva';
-import { useThree } from '@react-three/fiber';
-import * as THREE from 'three';
-import { GameState } from '../types/Gamestate.ts';
-
-function WireframeToggle({ enabled }: { enabled: boolean }) {
-  const scene = useThree((state) => state.scene);
-  useEffect(() => {
-    scene.traverse((child) => {
-      if (child instanceof THREE.Mesh && child.material) {
-        const mats = Array.isArray(child.material) ? child.material : [child.material];
-        mats.forEach((m) => (m.wireframe = enabled));
-      }
-    });
-  }, [enabled, scene]);
-  return null;
-}
+import { Suspense, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import Chessboard, { type MultiplayerConfig } from '../components/Chessboard.tsx';
+import { useGameContext } from '../context/GameContext.tsx';
 
 export default function GameScene() {
-  const [turn, setTurn] = useState<'w' | 'b'>('w');
-  const [gameState, setGameState] = useState<GameState>({
-    isCheckmate: false,
-    isStalemate: false,
-    isDraw: false,
-    isGameOver: false,
-    isCheck: false,
-  });
+  const [searchParams] = useSearchParams();
+  const mode = searchParams.get('mode') as 'local' | 'online' | null;
+  const { session, socket, setTurn, setLocalGameState, setShowGameOver, snapEnabled, controlsRef } =
+    useGameContext();
 
-  const { wireframe } = useControls({
-    wireframe: false,
-  });
+  const multiplayerConfig = useMemo<MultiplayerConfig | undefined>(
+    () =>
+      mode === 'online' && socket && session.playerColor && session.roomId && session.playerId
+        ? {
+            socket,
+            playerColor: session.playerColor,
+            roomId: session.roomId,
+            playerId: session.playerId,
+          }
+        : undefined,
+    [mode, socket, session.playerColor, session.roomId, session.playerId],
+  );
 
   return (
-    <>
-      <Perf position="top-left" />
-
-      <WireframeToggle enabled={wireframe} />
-      <Suspense>
-        <Chessboard onTurnChange={setTurn} onGameStateChange={setGameState} />
-      </Suspense>
-    </>
+    <Suspense>
+      <Chessboard
+        onTurnChange={setTurn}
+        onGameStateChange={(gs) => {
+          setLocalGameState(gs);
+          if (gs.isGameOver) setShowGameOver(true);
+        }}
+        multiplayer={multiplayerConfig}
+        snapEnabled={snapEnabled}
+        controlsRef={controlsRef}
+      />
+    </Suspense>
   );
 }

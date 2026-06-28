@@ -307,7 +307,7 @@ export class Game extends AggregateRoot<GameProps> {
       checkmate: this.props.chessBoard.isCheckmate(),
       stalemate: this.props.chessBoard.isStalemate(),
       draw: this.props.chessBoard.isDraw(),
-      gameOver: this.props.chessBoard.isGameOver(),
+      gameOver: this.props.chessBoard.isGameOver() || this.props.status === GameStatus.Finished,
       moveCount: this.props.chessBoard.history().length,
       pendingDrawOffer: this.props.pendingDrawOffer ?? null,
       status: this.props.status,

@@ -315,7 +315,7 @@ describe('GameRoomGateway', () => {
         to: 'e4',
       });
 
-      expect(service.makeMove).toHaveBeenCalledWith(ROOM_ID, WHITE_ID, 'e2', 'e4');
+      expect(service.makeMove).toHaveBeenCalledWith(ROOM_ID, WHITE_ID, 'e2', 'e4', undefined);
       expect(mockServer.to).toHaveBeenCalledWith(ROOM_ID);
       expect(broadcastEmit).toHaveBeenCalledWith(WS.RoomMove, moveResult);
     });
@@ -334,9 +334,10 @@ describe('GameRoomGateway', () => {
         playerId: WHITE_ID,
         from: 'e7',
         to: 'e8',
+        promotion: 'q',
       });
 
-      expect(service.makeMove).toHaveBeenCalledWith(ROOM_ID, WHITE_ID, 'e7', 'e8');
+      expect(service.makeMove).toHaveBeenCalledWith(ROOM_ID, WHITE_ID, 'e7', 'e8', 'q');
     });
 
     it('should emit RoomError when move is invalid (GameError)', async () => {
