@@ -3,7 +3,6 @@ import { useMemo, useRef, useState } from 'react';
 import { getPromotionPieces } from '../data/promotionPieces';
 import { MeshPortalMaterial, useGLTF } from '@react-three/drei';
 import { extend, type ThreeElement } from '@react-three/fiber';
-import { useControls } from 'leva';
 import * as THREE from 'three';
 import { geometry } from 'maath';
 import AnimatedPiece from './AnimatedPiece.tsx';
@@ -14,6 +13,16 @@ declare module '@react-three/fiber' {
   }
 }
 extend({ RoundedPlaneGeometry: geometry.RoundedPlaneGeometry });
+
+const AMBIENT_COLOR = '#ffffff';
+const AMBIENT_INTENSITY = 0.6;
+const DIRECTIONAL_COLOR = '#ffffff';
+const LIGHT_X = 3;
+const LIGHT_Y = 3;
+const LIGHT_Z = 1;
+const LIGHT_INTENSITY = 4.5;
+const BORDER_COLOR = '#383838';
+const BACKGROUND_COLOR = '#777777';
 
 interface PawnPromotionProps {
   color: 'w' | 'b';
@@ -49,32 +58,6 @@ export default function PawnPromotion({
   const portalPlaneRef = useRef(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const {
-    ambientColor,
-    ambientIntensity,
-    directionalColor,
-    lightX,
-    lightY,
-    lightZ,
-    lightIntensity,
-    borderColor,
-    backgroundColor,
-  } = useControls(
-    'PawnPromotion',
-    {
-      ambientColor: '#ffffff',
-      ambientIntensity: { value: 0.6, min: 0, max: 10, step: 0.1 },
-      directionalColor: '#ffffff',
-      lightX: { value: 3, min: -10, max: 10, step: 0.1 },
-      lightY: { value: 3, min: -10, max: 10, step: 0.1 },
-      lightZ: { value: 1, min: -10, max: 10, step: 0.1 },
-      lightIntensity: { value: 4.5, min: 0, max: 20, step: 0.1 },
-      borderColor: '#383838',
-      backgroundColor: '#777777',
-    },
-    { collapsed: true },
-  );
-
   // useFrame((state) => {
   //   // if (borderPlaneRef.current) {
   //   //   borderPlaneRef.current.lookAt(state.camera.position);
@@ -102,17 +85,17 @@ export default function PawnPromotion({
           <roundedPlaneGeometry
             args={[planeSize[0] + borderWidth, planeSize[1] + borderWidth, 0.1]}
           />
-          <meshBasicMaterial color={borderColor} />
+          <meshBasicMaterial color={BORDER_COLOR} />
         </mesh>
         <mesh ref={portalPlaneRef} position={position}>
           <roundedPlaneGeometry args={[planeSize[0], planeSize[1], 0.05]} />
           <MeshPortalMaterial resolution={512} blur={0}>
-            <color attach={'background'} args={[backgroundColor]} />
-            <ambientLight color={ambientColor} intensity={ambientIntensity} />
+            <color attach={'background'} args={[BACKGROUND_COLOR]} />
+            <ambientLight color={AMBIENT_COLOR} intensity={AMBIENT_INTENSITY} />
             <directionalLight
-              color={directionalColor}
-              position={[lightX, lightY, lightZ]}
-              intensity={lightIntensity}
+              color={DIRECTIONAL_COLOR}
+              position={[LIGHT_X, LIGHT_Y, LIGHT_Z]}
+              intensity={LIGHT_INTENSITY}
             />
             <group
               scale={pieceScale}

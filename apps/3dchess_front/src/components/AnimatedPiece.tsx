@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Outlines } from '@react-three/drei';
 import * as THREE from 'three';
 import { cardinalToSquare } from '../utils/fenTranslation';
-import { useControls } from 'leva';
 
 const coordLabelStyle: CSSProperties = {
   background: 'rgba(0, 0, 0, 0.75)',
@@ -16,6 +15,13 @@ const coordLabelStyle: CSSProperties = {
   userSelect: 'none',
   whiteSpace: 'nowrap',
 };
+
+const SHOW_COORDS = false;
+const OUTLINES = true;
+const OUTLINE_THICKNESS = 0.03;
+const OUTLINE_COLOR = '#383838';
+const SELECTED_COLOR = '#ff7575';
+const SELECTED_OPACITY = 0.6;
 
 interface AnimatedPieceProps {
   geometry: THREE.BufferGeometry;
@@ -38,21 +44,6 @@ export default function AnimatedPiece({
   const targetPos = useRef<THREE.Vector3>(null!);
   if (targetPos.current === null) targetPos.current = new THREE.Vector3(...position);
   const initialized = useRef(false);
-
-  const { showCoords } = useControls({
-    showCoords: false,
-  });
-  const { outlines, outlineThickness, outlineColor, selectedColor, selectedOpacity } = useControls(
-    'AnimatedPiece',
-    {
-      outlines: true,
-      outlineThickness: { value: 0.03, min: 0, max: 0.2, step: 0.01 },
-      outlineColor: '#383838',
-      selectedColor: '#ff7575',
-      selectedOpacity: { value: 0.6, min: 0, max: 1, step: 0.01 },
-    },
-    { collapsed: true },
-  );
 
   // Set initial position before first paint
   useLayoutEffect(() => {
@@ -97,15 +88,20 @@ export default function AnimatedPiece({
         onClick();
       }}
     >
-      {showCoords && (
+      {SHOW_COORDS && (
         <Html center distanceFactor={8} style={coordLabelStyle}>
           x: {position[0]} , z: {position[2]} , square: {cardinalToSquare(position[0], position[2])}
         </Html>
       )}
-      <Outlines visible={outlines} screenspace thickness={outlineThickness} color={outlineColor} />
+      <Outlines
+        visible={OUTLINES}
+        screenspace
+        thickness={OUTLINE_THICKNESS}
+        color={OUTLINE_COLOR}
+      />
 
       {isSelected && (
-        <meshBasicMaterial color={selectedColor} transparent opacity={selectedOpacity} />
+        <meshBasicMaterial color={SELECTED_COLOR} transparent opacity={SELECTED_OPACITY} />
       )}
     </mesh>
   );
