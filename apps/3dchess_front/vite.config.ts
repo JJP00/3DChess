@@ -1,8 +1,14 @@
 import react from '@vitejs/plugin-react';
 import restart from 'vite-plugin-restart';
 import glsl from 'vite-plugin-glsl';
+import { resolve } from 'path';
 
 export default {
+  resolve: {
+    alias: {
+      '@3dchess/shared': resolve(__dirname, '../../libs/shared/src/index.ts'),
+    },
+  },
   root: 'src/',
   publicDir: '../public/',
   plugins: [

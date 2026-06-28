@@ -17,6 +17,7 @@ export const createGame = async (nameData: PlayerName): Promise<RoomPlayer> => {
     if (response.status === 442) {
       throw new Error(errorData.message || 'Name not valid, try another nickname');
     }
+    throw new Error(errorData.message || `Failed to create room (HTTP ${response.status})`);
   }
 
   return response.json() as Promise<RoomPlayer>;

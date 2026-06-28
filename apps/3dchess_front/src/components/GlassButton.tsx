@@ -16,6 +16,7 @@ export interface GlassButtonProps {
   opacity?: number;
   opacityColor?: string;
   position?: [number, number, number];
+  rotation?: [number, number, number];
   text?: string;
   onClick?: () => void;
 }
@@ -29,6 +30,7 @@ export default function GlassButton({
   opacity = 0,
   opacityColor = '#ffffff',
   position = [0, 0, 0],
+  rotation = [0, 0, 0] as [number, number, number],
   text,
   onClick,
 }: GlassButtonProps) {
@@ -202,7 +204,7 @@ export default function GlassButton({
   }, 1);
 
   return (
-    <mesh ref={meshRef} position={position} onClick={handleClick}>
+    <mesh ref={meshRef} position={position} rotation={rotation} onClick={handleClick}>
       <planeGeometry args={[width, height]} />
       <shaderMaterial
         ref={materialRef}

@@ -1,8 +1,8 @@
-import { Piece } from '../class/Piece.ts';
+import { Piece } from '../types/Piece.ts';
 import { useMemo, useRef, useState } from 'react';
 import { getPromotionPieces } from '../data/promotionPieces';
 import { MeshPortalMaterial, useGLTF } from '@react-three/drei';
-import { extend, useFrame, type ThreeElement } from '@react-three/fiber';
+import { extend, type ThreeElement } from '@react-three/fiber';
 import { useControls } from 'leva';
 import * as THREE from 'three';
 import { geometry } from 'maath';
