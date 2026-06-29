@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Chessboard, { type MultiplayerConfig } from '../components/Chessboard.tsx';
 import { useGameContext } from '../context/GameContext.tsx';
@@ -23,17 +23,15 @@ export default function GameScene() {
   );
 
   return (
-    <Suspense>
-      <Chessboard
-        onTurnChange={setTurn}
-        onGameStateChange={(gs) => {
-          setLocalGameState(gs);
-          if (gs.isGameOver) setShowGameOver(true);
-        }}
-        multiplayer={multiplayerConfig}
-        snapEnabled={snapEnabled}
-        controlsRef={controlsRef}
-      />
-    </Suspense>
+    <Chessboard
+      onTurnChange={setTurn}
+      onGameStateChange={(gs) => {
+        setLocalGameState(gs);
+        if (gs.isGameOver) setShowGameOver(true);
+      }}
+      multiplayer={multiplayerConfig}
+      snapEnabled={snapEnabled}
+      controlsRef={controlsRef}
+    />
   );
 }

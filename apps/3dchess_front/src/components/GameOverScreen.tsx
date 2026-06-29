@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlayerColor, type GameState as SharedGameState } from '@3dchess/shared';
 import { useGameContext } from '../context/GameContext.tsx';
@@ -68,20 +69,34 @@ export default function GameOverScreen({
   const navigate = useNavigate();
   const { clearSession } = useGameContext();
   const { title, subtitle } = getResultText(gameState, sharedGameState, playerColor, turn);
+  const [hidden, setHidden] = useState(false);
 
   const handleReturn = () => {
     clearSession();
     void navigate('/');
   };
 
+  if (hidden) {
+    return (
+      <button className="game-over-show-btn" onClick={() => setHidden(false)}>
+        {title}
+      </button>
+    );
+  }
+
   return (
     <div className="game-over-overlay">
       <div className="game-over-panel">
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
-        <button className="overlay-btn-primary" onClick={handleReturn}>
-          Return to Menu
-        </button>
+        <div className="overlay-btn-row">
+          <button className="overlay-btn-secondary" onClick={() => setHidden(true)}>
+            Hide
+          </button>
+          <button className="overlay-btn-primary" onClick={handleReturn}>
+            Return to Menu
+          </button>
+        </div>
       </div>
     </div>
   );

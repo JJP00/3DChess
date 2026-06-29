@@ -14,7 +14,7 @@ interface GameCameraIntroProps {
 export default function GameCameraIntro({ playerColor, controlsRef }: GameCameraIntroProps) {
   const { camera, size } = useThree();
   const target = useRef({ px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0 });
-  const animating = useRef(true);
+  const animating = useRef(false);
 
   useEffect(() => {
     const fov = (camera as THREE.PerspectiveCamera).fov;
@@ -23,13 +23,14 @@ export default function GameCameraIntro({ playerColor, controlsRef }: GameCamera
 
     // Capture the camera's current position as the animation starting point
     const startPos = camera.position.clone();
+    animating.current = true;
     target.current = {
       px: startPos.x,
       py: startPos.y,
       pz: startPos.z,
-      lx: 0,
+      lx: -1,
       ly: 0,
-      lz: 0,
+      lz: 2,
     };
 
     // Disable controls during the fly-in so they don't fight the animation
