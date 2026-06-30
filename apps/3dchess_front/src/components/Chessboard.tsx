@@ -25,6 +25,7 @@ import CameraSnap from './CameraSnap.tsx';
 import GameCameraIntro from './GameCameraIntro.tsx';
 import { GameSocket, sendMove, sendGetGameState } from '../services/socket.ts';
 import { useGameContext } from '../context/GameContext.tsx';
+import { useCapturedPieces } from '../context/CapturedPiecesContext.tsx';
 
 type InteractionAction =
   | { type: 'select'; id: string; squares: Square[] }
@@ -88,7 +89,12 @@ export default function Chessboard({
   ...props
 }: ChessboardProps) {
   const { setSession } = useGameContext();
+  const { addCapturedPiece } = useCapturedPieces();
   const { nodes, materials } = useGLTF('./models/Chess4-Draco.glb') as unknown as {
+    nodes: Record<string, THREE.Mesh>;
+    materials: Record<string, THREE.Material>;
+  };
+  const { nodes: tableNodes } = useGLTF('./models/Table1-Draco.glb') as unknown as {
     nodes: Record<string, THREE.Mesh>;
     materials: Record<string, THREE.Material>;
   };
@@ -103,6 +109,10 @@ export default function Chessboard({
   if (chessGame.current === null) chessGame.current = new Chess();
 
   const [turn, setTurn] = useState<'w' | 'b'>(() => chessGame.current.turn());
+  const [capturingPieces, setCapturingPieces] = useState<Piece[]>([]);
+  const captureByRef = useRef<Record<string, 'w' | 'b'>>({});
+  const piecesRef = useRef(pieces);
+  piecesRef.current = pieces;
   const pendingPromotion = useRef<{
     from: Square;
     to: Square;
@@ -232,7 +242,13 @@ export default function Chessboard({
     try {
       const move = chessGame.current.move({ from, to });
       if (move) {
-        setPieces((prev) => computeNextPieces(prev, selectedId, targetPos, move));
+        const result = computeNextPieces(piecesRef.current, selectedId, targetPos, move);
+        if (result.capturedPiece) {
+          const captured = result.capturedPiece;
+          captureByRef.current[captured.id] = turn;
+          setCapturingPieces((prev) => [...prev, captured]);
+        }
+        setPieces(result.pieces);
         clearSelection();
         const nextTurn = chessGame.current.turn();
         setTurn(nextTurn);
@@ -285,22 +301,28 @@ export default function Chessboard({
       if (move) {
         const promoData = getPromotionPieceData(nodes, materials, promotingColor, promotionId);
 
-        setPieces((prev) => {
-          let updated = computeNextPieces(prev, pieceId, targetPos, move);
-          if (promoData) {
-            updated = updated.map((p) =>
-              p.id === pieceId
-                ? {
-                    ...p,
-                    geometry: promoData.geometry,
-                    material: promoData.material,
-                    rotation: promoData.rotation ?? p.rotation,
-                  }
-                : p,
-            );
-          }
-          return updated;
-        });
+        const result = computeNextPieces(piecesRef.current, pieceId, targetPos, move);
+        if (result.capturedPiece) {
+          const captured = result.capturedPiece;
+          captureByRef.current[captured.id] = turn;
+          setCapturingPieces((prev) => [...prev, captured]);
+        }
+
+        let updated = result.pieces;
+        if (promoData) {
+          updated = updated.map((p) =>
+            p.id === pieceId
+              ? {
+                  ...p,
+                  geometry: promoData.geometry,
+                  material: promoData.material,
+                  rotation: promoData.rotation ?? p.rotation,
+                }
+              : p,
+          );
+        }
+        setPieces(updated);
+
         const nextTurn = chessGame.current.turn();
         setTurn(nextTurn);
         onTurnChange?.(nextTurn);
@@ -332,32 +354,39 @@ export default function Chessboard({
       const [tx, tz] = squareToCardinal(move.to);
       const targetPos: [number, number, number] = [tx, 0.03, tz];
 
-      setPieces((prev) => {
-        const movingPiece = prev.find(
-          (p) => Math.abs(p.pos[0] - fx) < 0.1 && Math.abs(p.pos[2] - fz) < 0.1,
-        );
-        if (!movingPiece) return prev;
-        let updated = computeNextPieces(prev, movingPiece.id, targetPos, move);
-        if (move.promotion) {
-          const promoName = PROMO_NAME[move.promotion];
-          if (promoName) {
-            const promoData = getPromotionPieceData(nodes, materials, move.color, promoName);
-            if (promoData) {
-              updated = updated.map((p) =>
-                p.id === movingPiece.id
-                  ? {
-                      ...p,
-                      geometry: promoData.geometry,
-                      material: promoData.material,
-                      rotation: promoData.rotation ?? p.rotation,
-                    }
-                  : p,
-              );
-            }
+      const currentPieces = piecesRef.current;
+      const movingPiece = currentPieces.find(
+        (p) => Math.abs(p.pos[0] - fx) < 0.1 && Math.abs(p.pos[2] - fz) < 0.1,
+      );
+      if (!movingPiece) return;
+
+      const result = computeNextPieces(currentPieces, movingPiece.id, targetPos, move);
+      if (result.capturedPiece) {
+        const captured = result.capturedPiece;
+        captureByRef.current[captured.id] = move.color;
+        setCapturingPieces((prev) => [...prev, captured]);
+      }
+
+      let updated = result.pieces;
+      if (move.promotion) {
+        const promoName = PROMO_NAME[move.promotion];
+        if (promoName) {
+          const promoData = getPromotionPieceData(nodes, materials, move.color, promoName);
+          if (promoData) {
+            updated = updated.map((p) =>
+              p.id === movingPiece.id
+                ? {
+                    ...p,
+                    geometry: promoData.geometry,
+                    material: promoData.material,
+                    rotation: promoData.rotation ?? p.rotation,
+                  }
+                : p,
+            );
           }
         }
-        return updated;
-      });
+      }
+      setPieces(updated);
 
       awaitingServer.current = false;
       const nextTurn = chessGame.current.turn();
@@ -441,7 +470,7 @@ export default function Chessboard({
       socket.off(WS.RoomError, handleError);
       socket.off(WS.RoomPlayerDisconnect, handlePlayerDisconnect);
     };
-  }, [multiplayer, nodes, materials, setSession]);
+  }, [multiplayer, nodes, materials, setSession, addCapturedPiece]);
 
   return (
     <>
@@ -483,6 +512,17 @@ export default function Chessboard({
         >
           <Outlines screenspace thickness={0.08} color={'#383838'} />
         </mesh>
+        {/* table */}
+        <mesh // black squares
+          geometry={tableNodes.OPM0038_OPM0038_0.geometry}
+          material={new THREE.MeshStandardMaterial({ color: '#5c472d' })}
+          position={[0, -16.28, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={29}
+        >
+          {' '}
+          <Outlines screenspace thickness={0.003} color={'#383838'} />
+        </mesh>
 
         {/* Invisible interaction plane */}
         <mesh
@@ -515,6 +555,24 @@ export default function Chessboard({
             rotation={piece.rotation}
             isSelected={selectedId === piece.id}
             onClick={() => handleSquareClick(piece.id, piece.pos)}
+          ></AnimatedPiece>
+        ))}
+        {capturingPieces.map((piece) => (
+          <AnimatedPiece
+            key={piece.id}
+            geometry={piece.geometry}
+            material={piece.material}
+            position={piece.pos}
+            rotation={piece.rotation}
+            isSelected={false}
+            leaving={true}
+            animatePosition={false}
+            onLeaveComplete={() => {
+              setCapturingPieces((prev) => prev.filter((p) => p.id !== piece.id));
+              addCapturedPiece(piece, captureByRef.current[piece.id] ?? turn);
+              delete captureByRef.current[piece.id];
+            }}
+            onClick={() => {}}
           ></AnimatedPiece>
         ))}
 

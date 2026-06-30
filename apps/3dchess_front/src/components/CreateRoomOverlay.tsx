@@ -6,6 +6,7 @@ import { createGame, leaveGame } from '../services/api.ts';
 import { connectToGame } from '../services/socket.ts';
 import { useGameContext } from '../context/GameContext.tsx';
 import type { RoomPlayer } from '../services/apiTypes.ts';
+import { useCapturedPieces } from '../context/CapturedPiecesContext.tsx';
 
 type CreateRoomState = {
   playerName: string;
@@ -180,6 +181,7 @@ function RoomCreatedResult({ roomPlayer, copied, onCopy, onLeave }: RoomCreatedR
 
 export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
   const { setSession, setSocket, clearSession } = useGameContext();
+  const { clearCapturedPieces } = useCapturedPieces();
   const navigate = useNavigate();
   const [state, dispatch] = useReducer(createRoomReducer, initialCreateRoomState);
   const { playerName, loading, error, roomPlayer, copied } = state;
@@ -235,6 +237,7 @@ export default function CreateRoomOverlay({ onClose }: CreateRoomOverlayProps) {
       // continue with cleanup even on error
     }
     clearSession();
+    clearCapturedPieces();
     dispatch({ type: 'setRoomPlayer', value: null });
     dispatch({ type: 'setCopied', value: false });
   };

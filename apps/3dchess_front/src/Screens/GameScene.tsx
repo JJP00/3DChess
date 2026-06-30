@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Chessboard, { type MultiplayerConfig } from '../components/Chessboard.tsx';
 import { useGameContext } from '../context/GameContext.tsx';
+import CapturedHud from '../components/CapturedHud.tsx';
 
 export default function GameScene() {
   const [searchParams] = useSearchParams();
@@ -23,15 +24,18 @@ export default function GameScene() {
   );
 
   return (
-    <Chessboard
-      onTurnChange={setTurn}
-      onGameStateChange={(gs) => {
-        setLocalGameState(gs);
-        if (gs.isGameOver) setShowGameOver(true);
-      }}
-      multiplayer={multiplayerConfig}
-      snapEnabled={snapEnabled}
-      controlsRef={controlsRef}
-    />
+    <>
+      <CapturedHud></CapturedHud>
+      <Chessboard
+        onTurnChange={setTurn}
+        onGameStateChange={(gs) => {
+          setLocalGameState(gs);
+          if (gs.isGameOver) setShowGameOver(true);
+        }}
+        multiplayer={multiplayerConfig}
+        snapEnabled={snapEnabled}
+        controlsRef={controlsRef}
+      />
+    </>
   );
 }

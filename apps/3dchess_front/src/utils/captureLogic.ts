@@ -3,7 +3,6 @@ import { squareToCardinal } from './fenTranslation.ts';
 
 export interface CaptureResult {
   capturedId: string | null;
-  graveyardPos: [number, number, number] | null;
 }
 
 export function resolveCapture(
@@ -17,7 +16,7 @@ export function resolveCapture(
   },
 ): CaptureResult {
   if (!move.captured) {
-    return { capturedId: null, graveyardPos: null };
+    return { capturedId: null };
   }
 
   const capturedSquare = move.isEnPassant() ? move.to[0] + move.from[1] : move.to;
@@ -27,13 +26,8 @@ export function resolveCapture(
   const victim = prev.find((p) => p.pos[0] === cx && p.pos[2] === cz);
 
   if (!victim) {
-    return { capturedId: null, graveyardPos: null };
+    return { capturedId: null };
   }
 
-  const sideX = move.color === 'w' ? -6 : 6;
-  const alreadyDead = prev.filter((p) => Math.abs(p.pos[0] - sideX) < 0.5).length;
-
-  const graveyardPos: [number, number, number] = [sideX, victim.pos[1], -3.5 + alreadyDead * 0.8];
-
-  return { capturedId: victim.id, graveyardPos };
+  return { capturedId: victim.id };
 }

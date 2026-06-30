@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { PlayerColor, type GameState as SharedGameState } from '@3dchess/shared';
 import { useGameContext } from '../context/GameContext.tsx';
 import { GameState } from '../types/Gamestate.ts';
+import { useCapturedPieces } from '../context/CapturedPiecesContext.tsx';
 
 interface GameOverScreenProps {
   gameState: GameState;
@@ -68,11 +69,13 @@ export default function GameOverScreen({
 }: GameOverScreenProps) {
   const navigate = useNavigate();
   const { clearSession } = useGameContext();
+  const { clearCapturedPieces } = useCapturedPieces();
   const { title, subtitle } = getResultText(gameState, sharedGameState, playerColor, turn);
   const [hidden, setHidden] = useState(false);
 
   const handleReturn = () => {
     clearSession();
+    clearCapturedPieces();
     void navigate('/');
   };
 
