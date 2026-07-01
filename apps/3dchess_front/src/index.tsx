@@ -2,6 +2,7 @@ import './style.css';
 import ReactDOM from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { GameContextProvider } from './context/GameContext.tsx';
+import { CapturedPiecesProvider } from './context/CapturedPiecesContext.tsx';
 import AppLayout from './AppLayout.tsx';
 import MainMenu from './Screens/MainMenu.tsx';
 import GameScene from './Screens/GameScene.tsx';
@@ -23,6 +24,8 @@ const router = createBrowserRouter([
 
 root.render(
   <GameContextProvider>
-    <RouterProvider router={router} />
+    <CapturedPiecesProvider>
+      <RouterProvider router={router} />
+    </CapturedPiecesProvider>
   </GameContextProvider>,
 );

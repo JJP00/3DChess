@@ -37,10 +37,18 @@ function cameraDistanceForWidth(width: number, fovRad: number, aspect: number) {
 }
 
 export default function MainMenu() {
-  const { nodes, materials } = useGLTF('./models/Chess4-Draco.glb') as unknown as {
+  const { nodes: chessNodes, materials: chessMaterials } = useGLTF(
+    './models/Chess4-Draco.glb',
+  ) as unknown as {
     nodes: Record<string, THREE.Mesh>;
     materials: Record<string, THREE.Material>;
   };
+
+  const { nodes: tableNodes } = useGLTF('./models/Table1-Draco.glb') as unknown as {
+    nodes: Record<string, THREE.Mesh>;
+    materials: Record<string, THREE.Material>;
+  };
+
   const { camera, size } = useThree();
   const navigate = useNavigate();
   const [{ create: hovered1, enter: hovered2, explore: hovered3 }, hoverDispatch] = useReducer(
@@ -88,9 +96,9 @@ export default function MainMenu() {
       px: -3,
       py: 8,
       pz: fullDist,
-      lx: 0,
+      lx: -1,
       ly: 0,
-      lz: 0,
+      lz: 2,
       duration: 2,
       ease: 'power3.inOut',
       delay: 0.5,
@@ -138,7 +146,7 @@ export default function MainMenu() {
           <Text3D
             castShadow={true}
             font={'/fonts/ArchivoBlack-Regular.json'}
-            material={materials.Lights}
+            material={chessMaterials.Lights}
             position={[3, 0, 0]}
           >
             Chess
@@ -220,17 +228,28 @@ export default function MainMenu() {
         {/* Board squares */}
         <mesh // white squares
           receiveShadow
-          geometry={nodes.Board_0.geometry}
-          material={materials.Lights}
+          geometry={chessNodes.Board_0.geometry}
+          material={chessMaterials.Lights}
           position={[3.5, 0, -3.5]}
         ></mesh>
         <mesh // black squares
           receiveShadow
-          geometry={nodes.Board_1.geometry}
-          material={materials.Darks}
+          geometry={chessNodes.Board_1.geometry}
+          material={chessMaterials.Darks}
           position={[3.5, 0, -3.5]}
         >
           <Outlines screenspace thickness={0.08} color={'#383838'} />
+        </mesh>
+        {/* tables */}
+        <mesh // black squares
+          geometry={tableNodes.OPM0038_OPM0038_0.geometry}
+          material={new THREE.MeshStandardMaterial({ color: '#5c472d' })}
+          position={[0, -16.28, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={29}
+        >
+          {' '}
+          <Outlines screenspace thickness={0.003} color={'#383838'} />
         </mesh>
       </group>
 

@@ -6,6 +6,7 @@ import { joinGame } from '../services/api.ts';
 import { connectToGame } from '../services/socket.ts';
 import { useGameContext } from '../context/GameContext.tsx';
 import type { RoomPlayer } from '../services/apiTypes.ts';
+import { useCapturedPieces } from '../context/CapturedPiecesContext.tsx';
 
 type EnterRoomState = {
   roomId: string;
@@ -154,6 +155,7 @@ function RoomJoinedResult({ roomPlayer, onLeave }: RoomJoinedResultProps) {
 
 export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
   const { setSession, setSocket, clearSession } = useGameContext();
+  const { clearCapturedPieces } = useCapturedPieces();
   const navigate = useNavigate();
   const [state, dispatch] = useReducer(enterRoomReducer, initialEnterRoomState);
   const { roomId, playerName, loading, error, roomPlayer } = state;
@@ -197,6 +199,7 @@ export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
     if (!roomPlayer) return;
     if (!window.confirm('Are you sure you want to leave the room?')) return;
     clearSession();
+    clearCapturedPieces();
     dispatch({ type: 'setRoomPlayer', value: null });
   };
 

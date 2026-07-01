@@ -1,7 +1,8 @@
-import { Suspense, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Chessboard, { type MultiplayerConfig } from '../components/Chessboard.tsx';
 import { useGameContext } from '../context/GameContext.tsx';
+import CapturedHud from '../components/CapturedHud.tsx';
 
 export default function GameScene() {
   const [searchParams] = useSearchParams();
@@ -23,7 +24,8 @@ export default function GameScene() {
   );
 
   return (
-    <Suspense>
+    <>
+      <CapturedHud></CapturedHud>
       <Chessboard
         onTurnChange={setTurn}
         onGameStateChange={(gs) => {
@@ -34,6 +36,6 @@ export default function GameScene() {
         snapEnabled={snapEnabled}
         controlsRef={controlsRef}
       />
-    </Suspense>
+    </>
   );
 }

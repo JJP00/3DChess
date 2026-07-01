@@ -49,7 +49,7 @@ export default function DomOverlays() {
         />
       )}
 
-      {isOnline && showGameOver && (
+      {showGameOver && (
         <GameOverScreen
           gameState={localGameState}
           sharedGameState={session.gameState}

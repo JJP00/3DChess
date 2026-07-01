@@ -14,7 +14,7 @@ export default function TurnIndicator({ turn }: TurnIndicatorProps) {
         position={[0, -0.5, -5.8]}
         rotation={[Math.PI / 2, Math.PI, 0]}
         outlineWidth={0.03}
-        outlineColor={'#383838'}
+        outlineColor={turn === 'w' ? '#5f5f5f' : '#e4e1dc'}
       >
         {turn === 'w' ? "White's turn" : "Black's turn"}
       </Text>
@@ -25,7 +25,7 @@ export default function TurnIndicator({ turn }: TurnIndicatorProps) {
         position={[0, -0.5, 5.8]}
         rotation={[-Math.PI / 2, 0, 0]}
         outlineWidth={0.03}
-        outlineColor={'#383838'}
+        outlineColor={turn === 'w' ? '#5f5f5f' : '#e4e1dc'}
       >
         {turn === 'w' ? "White's turn" : "Black's turn"}
       </Text>

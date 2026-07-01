@@ -1,8 +1,8 @@
 import { useRef, useEffect, useLayoutEffect, type CSSProperties } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { Html, Outlines } from '@react-three/drei';
 import * as THREE from 'three';
 import { cardinalToSquare } from '../utils/fenTranslation';
+import gsap from 'gsap';
 
 const coordLabelStyle: CSSProperties = {
   background: 'rgba(0, 0, 0, 0.75)',
@@ -30,6 +30,11 @@ interface AnimatedPieceProps {
   rotation?: [number, number, number];
   isSelected: boolean;
   onClick: () => void;
+  leaving?: boolean;
+  onLeaveComplete?: () => void;
+  animateIn?: boolean;
+  onAnimateInComplete?: () => void;
+  animatePosition?: boolean;
 }
 
 export default function AnimatedPiece({
@@ -39,41 +44,134 @@ export default function AnimatedPiece({
   rotation,
   isSelected,
   onClick,
+  leaving = false,
+  onLeaveComplete,
+  animateIn = false,
+  onAnimateInComplete,
+  animatePosition = true,
 }: AnimatedPieceProps) {
   const ref = useRef<THREE.Mesh>(null);
-  const targetPos = useRef<THREE.Vector3>(null!);
-  if (targetPos.current === null) targetPos.current = new THREE.Vector3(...position);
   const initialized = useRef(false);
+  const leaveCompleteRef = useRef(onLeaveComplete);
+  leaveCompleteRef.current = onLeaveComplete;
+  const animateInCompleteRef = useRef(onAnimateInComplete);
+  animateInCompleteRef.current = onAnimateInComplete;
+  const leavingStarted = useRef(false);
+  const animateInStarted = useRef(false);
 
-  // Set initial position before first paint
+  // Set initial position and scale before first paint
   useLayoutEffect(() => {
     if (ref.current && !initialized.current) {
       ref.current.position.set(...position);
+      if (animateIn) {
+        ref.current.scale.set(0, 0, 0);
+      }
       initialized.current = true;
     }
-  }, [position]);
+  }, [position, animateIn]);
 
-  // Update target whenever position prop changes
+  // Snap position when animatePosition is disabled
   useEffect(() => {
-    targetPos.current.set(...position);
-  }, [position]);
+    if (!ref.current || animatePosition || leaving || animateIn || !initialized.current) return;
+    ref.current.position.set(...position);
+  }, [position, animatePosition, leaving, animateIn]);
 
-  useFrame((_, delta) => {
-    if (!ref.current) return;
-    const dx = targetPos.current.x - ref.current.position.x;
-    const dz = targetPos.current.z - ref.current.position.z;
-    if (Math.abs(dx) < 0.001 && Math.abs(dz) < 0.001) return;
-    ref.current.position.x = THREE.MathUtils.lerp(
-      ref.current.position.x,
-      targetPos.current.x,
-      delta * 10,
+  // Leaving animation — scale to zero
+  useEffect(() => {
+    if (!ref.current || !leaving || leavingStarted.current) return;
+    leavingStarted.current = true;
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        leaveCompleteRef.current?.();
+      },
+    });
+
+    tl.to(ref.current.scale, {
+      x: 0,
+      y: 0,
+      z: 0,
+      duration: 0.3,
+      ease: 'power2.in',
+    });
+
+    return () => {
+      tl.kill();
+    };
+  }, [leaving]);
+
+  // Animate-in — scale from 0 to 1 with bounce
+  useEffect(() => {
+    if (!ref.current || !animateIn || animateInStarted.current || leaving) return;
+    animateInStarted.current = true;
+
+    ref.current.position.set(...position);
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        animateInCompleteRef.current?.();
+      },
+    });
+
+    tl.to(ref.current.scale, {
+      x: 1,
+      y: 1,
+      z: 1,
+      duration: 0.35,
+      ease: 'back.out(1.7)',
+    });
+
+    return () => {
+      tl.kill();
+    };
+  }, [animateIn, leaving, position]);
+
+  // Position animation — parabolic jump (board pieces only)
+  useEffect(() => {
+    if (!ref.current || !animatePosition || leaving || animateIn) return;
+    if (!initialized.current) return;
+
+    const [targetX, targetY, targetZ] = position;
+    const jumpHeight = 0.5;
+    const totalDuration = 0.25;
+
+    const tl = gsap.timeline();
+
+    tl.to(
+      ref.current.position,
+      {
+        x: targetX,
+        z: targetZ,
+        duration: totalDuration,
+        ease: 'power1.inOut',
+      },
+      0,
     );
-    ref.current.position.z = THREE.MathUtils.lerp(
-      ref.current.position.z,
-      targetPos.current.z,
-      delta * 10,
+
+    tl.to(
+      ref.current.position,
+      {
+        y: targetY + jumpHeight,
+        duration: totalDuration / 2,
+        ease: 'power1.out',
+      },
+      0,
     );
-  });
+
+    tl.to(
+      ref.current.position,
+      {
+        y: targetY,
+        duration: totalDuration / 2,
+        ease: 'power1.in',
+      },
+      totalDuration / 2,
+    );
+
+    return () => {
+      tl.kill();
+    };
+  }, [position, animatePosition, leaving, animateIn]);
 
   return (
     <mesh
@@ -84,6 +182,7 @@ export default function AnimatedPiece({
       material={material}
       rotation={rotation || [0, 0, 0]}
       onClick={(e) => {
+        if (leaving) return;
         e.stopPropagation();
         onClick();
       }}
@@ -94,13 +193,13 @@ export default function AnimatedPiece({
         </Html>
       )}
       <Outlines
-        visible={OUTLINES}
+        visible={OUTLINES && !leaving}
         screenspace
         thickness={OUTLINE_THICKNESS}
         color={OUTLINE_COLOR}
       />
 
-      {isSelected && (
+      {isSelected && !leaving && (
         <meshBasicMaterial color={SELECTED_COLOR} transparent opacity={SELECTED_OPACITY} />
       )}
     </mesh>

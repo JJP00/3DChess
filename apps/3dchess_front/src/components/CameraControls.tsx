@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ElementRef } from 'react';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+import gsap from 'gsap';
 import { PlayerColor } from '@3dchess/shared';
-import { computeBoardCameraFit, type CameraFit } from '../utils/cameraFit.ts';
+import { computeBoardCameraFit } from '../utils/cameraFit.ts';
 
 interface CameraControlsProps {
   snapEnabled: boolean;
@@ -11,8 +12,6 @@ interface CameraControlsProps {
   controlsRef: React.RefObject<ElementRef<typeof OrbitControls> | null>;
 }
 
-const LOOK_AT = new THREE.Vector3(0, 0, 0);
-
 export default function CameraControls({
   snapEnabled,
   onSnapToggle,
@@ -20,8 +19,7 @@ export default function CameraControls({
   controlsRef,
 }: CameraControlsProps) {
   const [animating, setAnimating] = useState(false);
-  const targetFit = useRef<CameraFit>({ position: [0, 8, 0.01], lookAt: [0, 0, 0] });
-  const targetPos = useRef(new THREE.Vector3());
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
 
   const handleReset = () => {
     const controls = controlsRef.current;
@@ -29,39 +27,58 @@ export default function CameraControls({
     const cam = controls.object as THREE.PerspectiveCamera;
     const aspect = window.innerWidth / window.innerHeight;
     const fit = computeBoardCameraFit(cam.fov, aspect, playerColor);
-    targetFit.current = fit;
-    targetPos.current.set(fit.position[0], fit.position[1], fit.position[2]);
+
+    tweenRef.current?.kill();
+
+    const proxy = {
+      px: cam.position.x,
+      py: cam.position.y,
+      pz: cam.position.z,
+      tx: controls.target.x,
+      ty: controls.target.y,
+      tz: controls.target.z,
+    };
+
     setAnimating(true);
+
+    // Disable controls during the fly-in so they don't fight the animation
+    if (controlsRef.current) {
+      controlsRef.current.enabled = false;
+    }
+
+    tweenRef.current = gsap.to(proxy, {
+      px: fit.position[0],
+      py: fit.position[1],
+      pz: fit.position[2],
+      tx: fit.lookAt[0],
+      ty: fit.lookAt[1],
+      tz: fit.lookAt[2],
+      duration: 1.5,
+      ease: 'power3.inOut',
+      onUpdate: () => {
+        const c = controlsRef.current;
+        if (!c) return;
+        c.object.position.set(proxy.px, proxy.py, proxy.pz);
+        c.target.set(proxy.tx, proxy.ty, proxy.tz);
+        c.update();
+      },
+      onComplete: () => {
+        const c = controlsRef.current;
+        if (c) c.enabled = true;
+        setAnimating(false);
+      },
+    });
   };
 
   useEffect(() => {
-    if (!animating) return;
-    let raf: number;
-    const tick = () => {
-      const controls = controlsRef.current;
-      if (!controls) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      controls.target.lerp(LOOK_AT, 0.08);
-      controls.object.position.lerp(targetPos.current, 0.08);
-      controls.update();
-      if (controls.object.position.distanceTo(targetPos.current) < 0.02) {
-        controls.object.position.copy(targetPos.current);
-        controls.target.copy(LOOK_AT);
-        controls.update();
-        setAnimating(false);
-        return;
-      }
-      raf = requestAnimationFrame(tick);
+    return () => {
+      tweenRef.current?.kill();
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [animating, controlsRef]);
+  }, []);
 
   return (
     <div className="camera-controls">
-      <button className="overlay-btn-secondary" onClick={handleReset}>
+      <button className="overlay-btn-secondary" onClick={handleReset} disabled={animating}>
         Reset Camera
       </button>
       <label className="camera-snap-toggle">

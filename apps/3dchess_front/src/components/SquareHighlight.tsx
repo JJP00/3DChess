@@ -51,6 +51,14 @@ export default function SquareHighlight({ squares, color }: SquareHighlightProps
                 depthWrite={false}
               />
             </mesh>
+            <mesh
+              receiveShadow={false}
+              position={[pos[0], 0.01, pos[1]]}
+              rotation-y={Math.PI * 0.165}
+            >
+              <cylinderGeometry args={[0.45, 0.45, 0.01, 6, 1, false]} />
+              <meshStandardMaterial color={color} opacity={0.9} transparent />
+            </mesh>
           </group>
         );
       })}
