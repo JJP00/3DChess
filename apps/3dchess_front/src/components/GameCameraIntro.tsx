@@ -62,7 +62,8 @@ export default function GameCameraIntro({ playerColor, controlsRef }: GameCamera
     return () => {
       tl.kill();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
+    // oxlint-disable-next-line react-doctor/exhaustive-deps
   }, []);
 
   useFrame(() => {

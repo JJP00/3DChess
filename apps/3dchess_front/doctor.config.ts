@@ -9,6 +9,7 @@ export default {
           'src/Experience.tsx',
           'src/Screens/MainMenu.tsx',
           'src/components/AnimatedPiece.tsx',
+          'src/components/CapturedHud.tsx',
           'src/components/GlassButton.tsx',
           'src/components/GlassPanel.tsx',
           'src/components/SquareHighlight.tsx',

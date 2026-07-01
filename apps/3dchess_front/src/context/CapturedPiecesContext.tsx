@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Piece } from '../types/Piece.ts';
 
 export interface CapturedPiecesState {
@@ -52,24 +52,23 @@ export function CapturedPiecesProvider({ children }: { children: ReactNode }) {
     setNewCapturedIds(new Set());
   }, []);
 
-  return (
-    <CapturedPiecesContext.Provider
-      value={{
-        capturedPieces,
-        newCapturedIds,
-        addCapturedPiece,
-        clearNewCapturedId,
-        clearCapturedPieces,
-      }}
-    >
-      {children}
-    </CapturedPiecesContext.Provider>
+  const value = useMemo(
+    () => ({
+      capturedPieces,
+      newCapturedIds,
+      addCapturedPiece,
+      clearNewCapturedId,
+      clearCapturedPieces,
+    }),
+    [capturedPieces, newCapturedIds, addCapturedPiece, clearNewCapturedId, clearCapturedPieces],
   );
+
+  return <CapturedPiecesContext.Provider value={value}>{children}</CapturedPiecesContext.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useCapturedPieces() {
-  const ctx = useContext(CapturedPiecesContext);
+  const ctx = use(CapturedPiecesContext);
   if (!ctx) throw new Error('useCapturedPieces must be used within CapturedPiecesProvider');
   return ctx;
 }

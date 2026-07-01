@@ -30,6 +30,7 @@ export default function GameActions({
     body = (
       <>
         <button
+          type="button"
           className="overlay-btn-secondary"
           onClick={() => {
             if (!window.confirm('Are you sure you want to resign? You will lose the game.')) return;
@@ -39,6 +40,7 @@ export default function GameActions({
           Resign
         </button>
         <button
+          type="button"
           className="overlay-btn-secondary"
           onClick={() => {
             sendDrawOffer(socket, { roomId, playerId });
@@ -55,12 +57,14 @@ export default function GameActions({
     body = (
       <>
         <button
+          type="button"
           className="overlay-btn-primary"
           onClick={() => sendDrawResponse(socket, { roomId, playerId, accept: true })}
         >
           Accept Draw
         </button>
         <button
+          type="button"
           className="overlay-btn-secondary"
           onClick={() => sendDrawResponse(socket, { roomId, playerId, accept: false })}
         >

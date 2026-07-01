@@ -75,7 +75,9 @@ function EnterRoomForm({
 }: EnterRoomFormProps) {
   return (
     <>
-      <label className="overlay-label">Enter Room</label>
+      <label className="overlay-label" htmlFor="enterRoomId">
+        Enter Room
+      </label>
 
       <input
         id="enterRoomId"
@@ -88,8 +90,8 @@ function EnterRoomForm({
           if (e.key === 'Enter') void onJoin();
         }}
         placeholder="Room ID"
+        aria-label="Room ID"
         disabled={loading}
-        autoFocus
       />
 
       <input
@@ -103,6 +105,7 @@ function EnterRoomForm({
           if (e.key === 'Enter') void onJoin();
         }}
         placeholder="Nickname"
+        aria-label="Nickname"
         disabled={loading}
       />
 
@@ -110,10 +113,20 @@ function EnterRoomForm({
       {loading && <span className="overlay-loading-text">Joining room...</span>}
 
       <div className="overlay-btn-row">
-        <button className="overlay-btn-primary" onClick={() => void onJoin()} disabled={loading}>
+        <button
+          type="button"
+          className="overlay-btn-primary"
+          onClick={() => void onJoin()}
+          disabled={loading}
+        >
           Join
         </button>
-        <button className="overlay-btn-secondary" onClick={onClose} disabled={loading}>
+        <button
+          type="button"
+          className="overlay-btn-secondary"
+          onClick={onClose}
+          disabled={loading}
+        >
           Back
         </button>
       </div>
@@ -144,7 +157,7 @@ function RoomJoinedResult({ roomPlayer, onLeave }: RoomJoinedResultProps) {
         Waiting for opponent...
       </span>
 
-      <button className="overlay-btn-danger" onClick={() => void onLeave()}>
+      <button type="button" className="overlay-btn-danger" onClick={() => void onLeave()}>
         Leave Room
       </button>
     </>
