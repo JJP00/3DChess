@@ -26,6 +26,7 @@ WORKDIR /app
 COPY --from=builder /app/node_modules node_modules
 COPY --from=builder /app/package.json /app/package-lock.json ./
 COPY --from=builder /app/libs/shared/dist libs/shared/dist
+COPY --from=builder /app/libs/shared/package.json libs/shared/package.json
 COPY --from=builder /app/apps/3dchess_back/dist apps/3dchess_back/dist
 COPY --from=builder /app/apps/3dchess_back/package.json apps/3dchess_back/package.json
 
