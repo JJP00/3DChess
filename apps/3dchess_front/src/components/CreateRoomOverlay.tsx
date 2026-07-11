@@ -121,16 +121,25 @@ function CreateRoomForm({
         }}
         placeholder="Player name..."
         disabled={loading}
-        autoFocus
       />
       {error && <span className="overlay-error-text">{error}</span>}
       {loading && <span className="overlay-loading-text">Creating room...</span>}
 
       <div className="overlay-btn-row">
-        <button className="overlay-btn-primary" onClick={() => void onCreate()} disabled={loading}>
+        <button
+          type="button"
+          className="overlay-btn-primary"
+          onClick={() => void onCreate()}
+          disabled={loading}
+        >
           Create
         </button>
-        <button className="overlay-btn-secondary" onClick={onClose} disabled={loading}>
+        <button
+          type="button"
+          className="overlay-btn-secondary"
+          onClick={onClose}
+          disabled={loading}
+        >
           Back
         </button>
       </div>
@@ -157,6 +166,7 @@ function RoomCreatedResult({ roomPlayer, copied, onCopy, onLeave }: RoomCreatedR
           Room ID: <strong style={{ fontWeight: 700 }}>{roomPlayer.roomId}</strong>
         </span>
         <button
+          type="button"
           className={`overlay-copy-btn${copied ? ' copied' : ''}`}
           onClick={onCopy}
           title="Copy to clipboard"
@@ -170,7 +180,7 @@ function RoomCreatedResult({ roomPlayer, copied, onCopy, onLeave }: RoomCreatedR
         Waiting for opponent...
       </span>
 
-      <button className="overlay-btn-danger" onClick={() => void onLeave()}>
+      <button type="button" className="overlay-btn-danger" onClick={() => void onLeave()}>
         Leave Room
       </button>
     </>

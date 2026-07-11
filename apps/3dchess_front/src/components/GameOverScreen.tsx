@@ -81,7 +81,7 @@ export default function GameOverScreen({
 
   if (hidden) {
     return (
-      <button className="game-over-show-btn" onClick={() => setHidden(false)}>
+      <button type="button" className="game-over-show-btn" onClick={() => setHidden(false)}>
         {title}
       </button>
     );
@@ -93,10 +93,10 @@ export default function GameOverScreen({
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
         <div className="overlay-btn-row">
-          <button className="overlay-btn-secondary" onClick={() => setHidden(true)}>
+          <button type="button" className="overlay-btn-secondary" onClick={() => setHidden(true)}>
             Hide
           </button>
-          <button className="overlay-btn-primary" onClick={handleReturn}>
+          <button type="button" className="overlay-btn-primary" onClick={handleReturn}>
             Return to Menu
           </button>
         </div>

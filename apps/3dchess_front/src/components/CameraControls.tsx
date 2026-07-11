@@ -70,6 +70,7 @@ export default function CameraControls({
     });
   };
 
+  // oxlint-disable-next-line react-doctor/exhaustive-deps -- mount-only; ref.current in cleanup is safe
   useEffect(() => {
     return () => {
       tweenRef.current?.kill();
@@ -78,7 +79,12 @@ export default function CameraControls({
 
   return (
     <div className="camera-controls">
-      <button className="overlay-btn-secondary" onClick={handleReset} disabled={animating}>
+      <button
+        type="button"
+        className="overlay-btn-secondary"
+        onClick={handleReset}
+        disabled={animating}
+      >
         Reset Camera
       </button>
       <label className="camera-snap-toggle">

@@ -71,7 +71,7 @@ export const leaveGame = async (nameData: PlayerId, roomId: string): Promise<boo
   return true;
 };
 
-export const getRoomState = async (roomId: string): Promise<GameState> => {
+const getRoomState = async (roomId: string): Promise<GameState> => {
   const response = await fetch(`${API_BASE}/games/${roomId}`);
 
   if (!response.ok) {
@@ -87,7 +87,7 @@ export const getRoomState = async (roomId: string): Promise<GameState> => {
   return response.json() as Promise<GameState>;
 };
 
-export const getMoveHistory = async (roomId: string): Promise<MoveHistory> => {
+const getMoveHistory = async (roomId: string): Promise<MoveHistory> => {
   const response = await fetch(`${API_BASE}/games/${roomId}/history`);
 
   if (!response.ok) {
@@ -103,7 +103,7 @@ export const getMoveHistory = async (roomId: string): Promise<MoveHistory> => {
   return response.json() as Promise<MoveHistory>;
 };
 
-export const getGameList = async (gameListReq: GameListReq): Promise<GameList> => {
+const getGameList = async (gameListReq: GameListReq): Promise<GameList> => {
   const cleanParams: Record<string, string> = {};
 
   Object.entries(gameListReq).forEach(([key, value]) => {

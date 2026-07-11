@@ -25,7 +25,7 @@ export const connectToGame = (joinRoomPayload: JoinRoomPayload): GameSocket => {
   return socket;
 };
 
-export const disconnectFromGame = (socket: GameSocket) => {
+const disconnectFromGame = (socket: GameSocket) => {
   socket.disconnect();
 };
 

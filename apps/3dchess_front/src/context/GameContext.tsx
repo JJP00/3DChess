@@ -1,7 +1,9 @@
 import {
   createContext,
+  use,
   useCallback,
-  useContext,
+  useMemo,
+  useReducer,
   useRef,
   useState,
   type ElementRef,
@@ -58,15 +60,51 @@ const INITIAL_LOCAL_GAME_STATE: GameState = {
   isCheck: false,
 };
 
+interface RuntimeState {
+  turn: 'w' | 'b';
+  localGameState: GameState;
+  snapEnabled: boolean;
+  showGameOver: boolean;
+}
+
+type RuntimeAction =
+  | { type: 'setTurn'; value: 'w' | 'b' }
+  | { type: 'setLocalGameState'; value: GameState }
+  | { type: 'setSnapEnabled'; value: boolean }
+  | { type: 'setShowGameOver'; value: boolean }
+  | { type: 'resetRuntime' };
+
+const INITIAL_RUNTIME: RuntimeState = {
+  turn: 'w',
+  localGameState: INITIAL_LOCAL_GAME_STATE,
+  snapEnabled: false,
+  showGameOver: false,
+};
+
+function runtimeReducer(state: RuntimeState, action: RuntimeAction): RuntimeState {
+  switch (action.type) {
+    case 'setTurn':
+      return { ...state, turn: action.value };
+    case 'setLocalGameState':
+      return { ...state, localGameState: action.value };
+    case 'setSnapEnabled':
+      return { ...state, snapEnabled: action.value };
+    case 'setShowGameOver':
+      return { ...state, showGameOver: action.value };
+    case 'resetRuntime':
+      return INITIAL_RUNTIME;
+    default:
+      return state;
+  }
+}
+
 const GameContext = createContext<GameContextValue>(null!);
 
 export function GameContextProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<GameSession>(INITIAL_SESSION);
   const [socket, setSocketState] = useState<GameSocket | null>(null);
-  const [turn, setTurn] = useState<'w' | 'b'>('w');
-  const [localGameState, setLocalGameState] = useState<GameState>(INITIAL_LOCAL_GAME_STATE);
-  const [snapEnabled, setSnapEnabled] = useState(false);
-  const [showGameOver, setShowGameOver] = useState(false);
+  const [runtime, dispatch] = useReducer(runtimeReducer, INITIAL_RUNTIME);
+  const { turn, localGameState, snapEnabled, showGameOver } = runtime;
   const controlsRef = useRef<ElementRef<typeof OrbitControls> | null>(null);
 
   const setSession = useCallback((patch: Partial<GameSession>) => {
@@ -77,45 +115,69 @@ export function GameContextProvider({ children }: { children: ReactNode }) {
     setSocketState(s);
   }, []);
 
+  const setTurn = useCallback((t: 'w' | 'b') => dispatch({ type: 'setTurn', value: t }), []);
+  const setLocalGameState = useCallback(
+    (s: GameState) => dispatch({ type: 'setLocalGameState', value: s }),
+    [],
+  );
+  const setSnapEnabled = useCallback(
+    (s: boolean) => dispatch({ type: 'setSnapEnabled', value: s }),
+    [],
+  );
+  const setShowGameOver = useCallback(
+    (s: boolean) => dispatch({ type: 'setShowGameOver', value: s }),
+    [],
+  );
+
   const clearSession = useCallback(() => {
     setSocketState((prev) => {
       prev?.disconnect();
       return null;
     });
     setSessionState(INITIAL_SESSION);
-    setTurn('w');
-    setLocalGameState(INITIAL_LOCAL_GAME_STATE);
-    setSnapEnabled(false);
-    setShowGameOver(false);
+    dispatch({ type: 'resetRuntime' });
   }, []);
 
-  return (
-    <GameContext.Provider
-      value={{
-        session,
-        socket,
-        setSession,
-        setSocket,
-        clearSession,
-        turn,
-        localGameState,
-        snapEnabled,
-        showGameOver,
-        controlsRef,
-        setTurn,
-        setLocalGameState,
-        setSnapEnabled,
-        setShowGameOver,
-      }}
-    >
-      {children}
-    </GameContext.Provider>
+  const value = useMemo(
+    () => ({
+      session,
+      socket,
+      setSession,
+      setSocket,
+      clearSession,
+      turn,
+      localGameState,
+      snapEnabled,
+      showGameOver,
+      controlsRef,
+      setTurn,
+      setLocalGameState,
+      setSnapEnabled,
+      setShowGameOver,
+    }),
+    [
+      session,
+      socket,
+      setSession,
+      setSocket,
+      clearSession,
+      turn,
+      localGameState,
+      snapEnabled,
+      showGameOver,
+      setTurn,
+      setLocalGameState,
+      setSnapEnabled,
+      setShowGameOver,
+    ],
   );
+
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useGameContext() {
-  const ctx = useContext(GameContext);
+  const ctx = use(GameContext);
   if (!ctx) throw new Error('useGameContext must be used within GameContextProvider');
   return ctx;
 }
