@@ -7,27 +7,30 @@
 | Layer              | Technology                     |
 | ------------------ | ------------------------------ |
 | **Framework**      | React 19                       |
-| **Language**       | TypeScript                     |
+| **Language**       | TypeScript 6                   |
 | **Bundler**        | Vite 6                         |
+| **Routing**        | react-router-dom 7             |
 | **3D Rendering**   | @react-three/fiber 9 + drei 10 |
 | **3D Engine**      | Three.js 0.174                 |
+| **Animation**      | GSAP 3                         |
 | **Chess Engine**   | chess.js 1.4.0                 |
-| **Debug UI**       | leva 0.10                      |
+| **WebSocket**      | socket.io-client 4.8           |
 | **Shader Support** | vite-plugin-glsl               |
 
 ### Backend (`apps/3dchess_back`)
 
-| Layer            | Technology                               |
-| ---------------- | ---------------------------------------- |
-| **Framework**    | NestJS 11                                |
-| **Runtime**      | Node.js                                  |
-| **Language**     | TypeScript 5                             |
-| **HTTP Layer**   | Express (via @nestjs/platform-express)   |
-| **Chess Engine** | chess.js 1.4.0                           |
-| **WebSocket**    | @nestjs/websockets + socket.io 4.8       |
-| **API Docs**     | Swagger (@nestjs/swagger) at `/api/docs` |
-| **Database**     | SQLite via better-sqlite3 + TypeORM 0.3  |
-| **Testing**      | Jest 29 + Supertest 7                    |
+| Layer            | Technology                                  |
+| ---------------- | ------------------------------------------- |
+| **Framework**    | NestJS 11                                   |
+| **Runtime**      | Node.js                                     |
+| **Language**     | TypeScript 5                                |
+| **HTTP Layer**   | Express (via @nestjs/platform-express)      |
+| **Chess Engine** | chess.js 1.4.0                              |
+| **WebSocket**    | @nestjs/websockets + socket.io 4.8          |
+| **Config**       | @nestjs/config (CORS via env `CORS_ORIGIN`) |
+| **API Docs**     | Swagger (@nestjs/swagger) at `/api/docs`    |
+| **Database**     | SQLite via better-sqlite3 + TypeORM 0.3     |
+| **Testing**      | Jest 29 + Supertest 7                       |
 
 ### Shared (`libs/shared`)
 
@@ -56,6 +59,13 @@ All 10 `IGameService` methods are implemented in `GameService` and exposed throu
 | `getGameState(roomId)`                             | `GET /games/:id`         | `client:getGameState` | REST for page load; WS `room:gameStateResponse` |
 | `getGameHistory(roomId)`                           | `GET /games/:id/history` |                       | REST only                                       |
 | `listGames(status?, limit?, offset?)`              | `GET /games`             |                       | Paginated, filterable by status                 |
+
+### Service Return Types
+
+All `IGameService` methods return `Either<DomainError, T>`. The controller maps these to HTTP responses:
+
+- `createGame` / `joinGame` service methods return `GameState`, but the controller extracts `{roomId, playerId}` into `RoomPlayerDTO` for the REST response.
+- `leaveGame` returns `void`; the controller returns a confirmation message.
 
 ### Why this split?
 
@@ -235,7 +245,7 @@ Paginated list of games, optionally filtered by status.
 
 ## WebSocket — Real-time Gameplay
 
-Implemented in `GameRoomGateway` (`src/presentation/gateway/GameRoom.gateway.ts`). Uses Socket.IO on namespace `/games` with CORS enabled. All handlers call `IGameService` methods — the same service as the REST controller. Errors are mapped via `emitWsError()` to `room:error` events.
+Implemented in `GameRoomGateway` (`src/presentation/gateway/GameRoom.gateway.ts`). Uses Socket.IO on namespace `/games`. CORS is enabled globally in `main.ts` via `app.enableCors()`. All handlers call `IGameService` methods — the same service as the REST controller. Errors are mapped via `emitWsError()` to `room:error` events.
 
 ### Connection
 
@@ -247,10 +257,10 @@ Socket.IO namespace: `/games`. On connect, the client sends `client:joinRoom` wi
 
 ### Lifecycle Hooks
 
-| Hook               | Behavior                                               |
-| ------------------ | ------------------------------------------------------ |
-| `handleConnection` | Logs `Player connected: {socketId}`                    |
-| `handleDisconnect` | Logs disconnect, emits `room:playerDisconnect` to room |
+| Hook               | Behavior                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `handleConnection` | Logs `Player connected: {socket.id}`                                                                                         |
+| `handleDisconnect` | Logs `Player disconnected: {socket.id}`, emits `room:playerDisconnect` (only if `client.data.roomId` and `playerId` are set) |
 
 ### Client → Server Events
 
@@ -452,6 +462,7 @@ apps/3dchess_back/src/
 │   │   ├── MoveRecordDTO.ts
 │   │   ├── PaginatedGamesDTO.ts
 │   │   ├── PlayerNameDTO.ts
+│   │   ├── RoomIdDTO.ts
 │   │   └── RoomPlayerDTO.ts
 │   └── gateway/
 │       ├── GameRoom.gateway.ts    # 7 WS event handlers + lifecycle hooks
@@ -470,7 +481,7 @@ apps/3dchess_back/src/
 
 ```typescript
 @Module({
-  imports: [DatabaseModule, PersistenceModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, PersistenceModule],
   controllers: [AppController, GameController],
   providers: [AppService, { provide: IGameService, useClass: GameService }, GameRoomGateway],
 })
@@ -571,29 +582,37 @@ No token system is implemented. The `POST /games/:id/leave` endpoint uses `playe
 
 ## Architecture Overview
 
-The frontend is a single-page React 19 application rendered with React Three Fiber (R3F). The 3D scene lives inside `<Canvas>`, while HTML overlays (menus, buttons, game-over screen) are rendered as a **sibling** of `<Canvas>` via a `<DomOverlays>` component. This separation is critical: R3F uses a custom reconciler that maps JSX elements to THREE.js objects, so HTML elements (`<button>`, `<div>`) inside `<Canvas>` crash with `R3F: Button is not part of the THREE namespace`.
+The frontend is a single-page React 19 application rendered with React Three Fiber (R3F). The 3D scene lives inside `<Canvas>` (hosted by `AppLayout.tsx`), while HTML overlays (menus, buttons, game-over screen) are rendered as a **sibling** of `<Canvas>` via a `<DomOverlays>` component. This separation is critical: R3F uses a custom reconciler that maps JSX elements to THREE.js objects, so HTML elements (`<button>`, `<div>`) inside `<Canvas>` crash with `R3F: Button is not part of the THREE namespace`.
 
 ### App Tree
 
 ```
 index.tsx
-├── <BrowserRouter>
-│   └── <GameContextProvider>              # Global state (session, socket, UI state)
-│       ├── <Canvas>                       # R3F — 3D only, no HTML
-│       │   └── <Experience>
-│       │       └── <Routes>
-│       │           ├── "/" → <MainMenu>   # 3D title + lobby overlays (drei <Html>)
-│       │           └── "/play" → <GameScene>
-│       │               └── <Chessboard>   # 3D board, pieces, camera
-│       └── <DomOverlays>                  # HTML sibling — reads context + route
-│           ├── <CameraControls>           # Reset camera + snap toggle
-│           ├── <GameActions>              # Resign / draw buttons (online only)
-│           └── <GameOverScreen>           # Result modal (online only)
+├── <GameContextProvider>                  # Global state (session, socket, UI state)
+│   └── <CapturedPiecesProvider>          # Captured pieces tracking
+│       └── <RouterProvider>              # React Router 7 (createBrowserRouter)
+│           └── <AppLayout>               # Canvas host + overlay sibling + navigation guard
+│               ├── <Canvas>              # R3F — 3D only, no HTML
+│               │   └── <Suspense>
+│               │       └── <Outlet>      # Router children
+│               │           ├── "/" → <MainMenu>   # 3D title + lobby overlays
+│               │           └── "/play" → <GameScene>
+│               │               ├── <Chessboard>   # 3D board, pieces, camera
+│               │               └── <CapturedHud>  # 3D captured pieces display
+│               ├── <DomOverlays>          # HTML sibling — reads context + route
+│               │   ├── <CameraControls>   # Reset camera + snap toggle
+│               │   ├── <GameActions>      # Resign / draw buttons (online only)
+│               │   └── <GameOverScreen>   # Result modal (online only)
+│               └── <NavigationGuard>      # Blocks navigation during online games
 ```
 
 ### Key Design Decision: Canvas/DOM Split
 
 All HTML overlays are rendered **outside** `<Canvas>` through `<DomOverlays>`. Shared state (turn, game state, camera controls ref, snap toggle) flows through `GameContext` — the 3D components write to it, the DOM components read from it. This avoids both the R3F reconciler crash and the need for `createPortal` workarounds.
+
+### Canvas Props Stability
+
+Canvas props (`dpr`, `gl`, `camera`) are extracted to module-level constants in `AppLayout.tsx`. This prevents R3F from recreating the camera on every context re-render (which would reset the camera and retrigger animations).
 
 ---
 
@@ -601,15 +620,16 @@ All HTML overlays are rendered **outside** `<Canvas>` through `<DomOverlays>`. S
 
 ```
 apps/3dchess_front/src/
-├── index.tsx                        # React root — Canvas + DomOverlays + providers
-├── Experience.tsx                   # Router — / → MainMenu, /play → GameScene
+├── index.tsx                        # React root — providers + RouterProvider
+├── AppLayout.tsx                    # Canvas host + DomOverlays + NavigationGuard
 ├── style.css                        # Global styles + overlay panel CSS
 ├── index.html                       # Vite entry (inside src/, not workspace root)
 ├── context/
-│   └── GameContext.tsx              # Session/socket/UI state provider + hook
+│   ├── GameContext.tsx              # Session/socket/UI state provider + hook
+│   └── CapturedPiecesContext.tsx    # Captured pieces state (shared across Canvas/DOM)
 ├── Screens/
 │   ├── MainMenu.tsx                 # 3D title screen + GSAP camera intro + lobby
-│   └── GameScene.tsx                # Game route — renders <Chessboard> only
+│   └── GameScene.tsx                # Game route — renders <Chessboard> + <CapturedHud>
 ├── components/
 │   ├── Chessboard.tsx               # Core: board, pieces, move logic, WS listeners
 │   ├── AnimatedPiece.tsx            # Individual piece with lerp animation
@@ -618,14 +638,15 @@ apps/3dchess_front/src/
 │   ├── CameraSnap.tsx               # R3F — orbit angle snapping after drag
 │   ├── GameCameraIntro.tsx          # R3F — GSAP fly-in animation on game start
 │   ├── TurnIndicator.tsx            # 3D text showing current turn
-│   ├── GlassPanel.tsx               # Frosted glass post-processing
-│   ├── GlassButton.tsx              # Interactive glass button
+│   ├── CapturedHud.tsx              # 3D captured pieces display
 │   ├── CreateRoomOverlay.tsx        # 3D overlay — create room → waiting → navigate
 │   ├── EnterRoomOverlay.tsx         # 3D overlay — join room → waiting → navigate
 │   ├── DomOverlays.tsx              # HTML sibling — route-aware overlay dispatcher
 │   ├── CameraControls.tsx           # HTML — reset camera + snap toggle
 │   ├── GameActions.tsx              # HTML — resign/draw offer/accept/decline
-│   └── GameOverScreen.tsx           # HTML — result display + return to menu
+│   ├── GameOverScreen.tsx           # HTML — result display + return to menu
+│   ├── LoadingScreen.tsx            # HTML loading fallback (Suspense boundary)
+│   └── NavigationGuard.tsx          # Blocks browser navigation during online games
 ├── types/
 │   ├── Piece.ts                     # Piece interface (id, geometry, material, pos, color)
 │   ├── Gamestate.ts                 # Local GameState (5 booleans for UI)
@@ -642,10 +663,11 @@ apps/3dchess_front/src/
 │   └── cameraFit.ts                 # FOV-based board-fitting camera math
 ├── services/
 │   ├── socket.ts                    # connectToGame + type-safe emit helpers
-│   ├── api.ts                       # REST API functions (6 endpoints)
+│   ├── api.ts                       # REST API functions (3 exported, 3 internal)
 │   └── apiTypes.ts                  # Local API type definitions
 └── shaders/
-    └── squareHighlights/            # GLSL .vert.glsl + .frag.glsl
+    ├── squareHighlights/            # GLSL .vert.glsl + .frag.glsl for move/check
+    └── glass/                       # GLSL .vert.glsl + .frag.glsl for glass effects
 ```
 
 ---
@@ -769,7 +791,6 @@ The `MoveResult` type from `@3dchess/shared` does not carry a `promotion` field,
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export const connectToGame = (joinRoomPayload: JoinRoomPayload): GameSocket => { ... };
-export const disconnectFromGame = (socket: GameSocket) => { ... };
 
 // Type-safe emit helpers:
 export const sendMove = (socket, payload: MakeMovePayload) => ...;
@@ -879,10 +900,6 @@ HTML component outside `<Canvas>`. Uses `requestAnimationFrame` (not `useFrame`)
 
 R3F component that snaps the orbit angle to 45° increments after the user finishes dragging. Enabled/disabled via the Snap checkbox in `CameraControls`.
 
-### Canvas Props Stability (`index.tsx`)
-
-Canvas props (`dpr`, `gl`, `camera`) are extracted to module-level constants. This prevents R3F from recreating the camera on every `GameContextProvider` re-render (which would reset the camera and retrigger animations).
-
 ---
 
 ## FEN Restoration (`utils/fenToPieces.ts`)
@@ -958,18 +975,16 @@ Actions: `select` (pick piece + show moves), `deselect` (clear selection), `prom
 
 ---
 
-## Debug UI Removal
+## Removed Dependencies
 
-The original debug overlays have been removed from the production component tree:
+The following debug utilities were used during development but have been fully removed from the build:
 
-| Removed                               | Replacement                                |
-| ------------------------------------- | ------------------------------------------ |
-| `leva` `useControls({ wireframe })`   | — (removed)                                |
-| `leva` `useControls({ snapEnabled })` | `CameraControls` HTML checkbox via context |
-| `<Perf>` from `r3f-perf`              | — (removed)                                |
-| `<WireframeToggle>` component         | — (removed)                                |
+| Removed    | Replacement                                                        |
+| ---------- | ------------------------------------------------------------------ |
+| `leva`     | `snapEnabled` toggle via `CameraControls` HTML checkbox in context |
+| `r3f-perf` | — (removed)                                                        |
 
-The `leva` and `r3f-perf` packages remain in `package.json` for development use but are not rendered.
+The `leva` and `r3f-perf` packages are no longer in `package.json` dependencies.
 
 ---
 
@@ -990,8 +1005,7 @@ Imports use `.tsx`/`.ts` extensions explicitly (e.g. `import Experience from './
 ## Environment Variables
 
 ```
-VITE_BACK_URL=http://localhost
-VITE_BACK_PORT=3000
+VITE_API_BASE_URL=http://localhost:3000
 ```
 
 Defined in `apps/3dchess_front/src/.env`. Used by `api.ts` and `socket.ts` to construct the backend URL.
