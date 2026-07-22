@@ -190,18 +190,18 @@ Full Swagger UI available at `http://localhost:3000/api/docs` when the backend i
 ## Scripts
 
 
-| Command                | Scope | Description                           |
-| ---------------------- | ----- | ------------------------------------- |
-| `npm run dev`          | Root  | Start frontend + backend concurrently |
-| `npm run dev:front`    | Root  | Vite dev server                       |
-| `npm run dev:back`     | Root  | NestJS in watch mode                  |
-| `npm run build`        | Root  | Build all workspaces                  |
-| `npm run test:back`    | Root  | Backend unit tests                    |
-| `npm run test:e2e`     | Root  | Backend E2E tests                     |
-| `npm run lint`         | Root  | ESLint both workspaces                |
-| `npm run lint:fix`     | Root  | Auto-fix lint issues                  |
-| `npm run format`       | Root  | Prettier all files                    |
-| `npm run format:check` | Root  | Check formatting                      |
+| Command                | Description                           |
+| ---------------------- | ------------------------------------- |
+| `npm run dev`          | Start frontend + backend concurrently |
+| `npm run dev:front`    | Vite dev server                       |
+| `npm run dev:back`     | NestJS in watch mode                  |
+| `npm run build`        | Build all workspaces                  |
+| `npm run test:back`    | Backend unit tests                    |
+| `npm run test:e2e`     | Backend E2E tests                     |
+| `npm run lint`         | ESLint both workspaces                |
+| `npm run lint:fix`     | Auto-fix lint issues                  |
+| `npm run format`       | Prettier all files                    |
+| `npm run format:check` | Check formatting                      |
 
 
 
