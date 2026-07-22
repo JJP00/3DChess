@@ -2,6 +2,8 @@
 
 A fully-featured 3D chess game with online multiplayer, built with **React Three Fiber**, **NestJS**, and **Socket.IO** — all in a single monorepo.
 
+> This is my final master's project, presented on **17 July 2026**. It received a grade of **9.4 out of 10**.
+
 ![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
 ![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
 ![Threejs](https://img.shields.io/badge/threejs-black?style=for-the-badge&logo=three.js&logoColor=white)
