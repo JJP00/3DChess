@@ -1,4 +1,12 @@
-import React, { useRef, useState, useEffect, useReducer, useMemo, ElementRef } from 'react';
+import React, {
+  useRef,
+  useState,
+  useEffect,
+  useReducer,
+  useMemo,
+  useCallback,
+  ElementRef,
+} from 'react';
 import { OrbitControls, Outlines, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import AnimatedPiece from './AnimatedPiece.tsx';
@@ -24,6 +32,7 @@ import { Piece } from '../types/Piece.ts';
 import CameraSnap from './CameraSnap.tsx';
 import GameCameraIntro from './GameCameraIntro.tsx';
 import { GameSocket, sendMove, sendGetGameState } from '../services/socket.ts';
+import { requestBestMove, type AiLevel } from '../services/stockfishEngine.ts';
 import { useGameContext } from '../context/GameContext.tsx';
 import { useCapturedPieces } from '../context/CapturedPiecesContext.tsx';
 
@@ -72,10 +81,16 @@ export interface MultiplayerConfig {
   playerId: string;
 }
 
+export interface AiConfig {
+  level: AiLevel;
+  playerColor: 'w' | 'b';
+}
+
 type ChessboardProps = {
   onTurnChange?: (turn: 'w' | 'b') => void;
   onGameStateChange?: (state: GameState) => void;
   multiplayer?: MultiplayerConfig;
+  ai?: AiConfig;
   snapEnabled?: boolean;
   controlsRef?: React.RefObject<ElementRef<typeof OrbitControls> | null>;
 } & React.JSX.IntrinsicElements['group'];
@@ -84,6 +99,7 @@ export default function Chessboard({
   onTurnChange,
   onGameStateChange,
   multiplayer,
+  ai,
   snapEnabled = false,
   controlsRef: controlsRefProp,
   ...props
@@ -131,6 +147,8 @@ export default function Chessboard({
   const controlsRef = controlsRefProp ?? ownControlsRef;
 
   const awaitingServer = useRef(false);
+  const aiMovePending = useRef(false);
+  const [aiRetry, setAiRetry] = useState(0);
 
   const emitGameState = () => {
     const g = chessGame.current;
@@ -172,6 +190,7 @@ export default function Chessboard({
     dispatch({ type: 'deselect' });
   };
 
+  const isAiTurn = !!ai && turn !== ai.playerColor;
   const isMyTurn =
     !multiplayer || (turn === (multiplayer.playerColor as string) && !awaitingServer.current);
 
@@ -180,7 +199,7 @@ export default function Chessboard({
     targetPos: [number, number, number],
   ) => {
     if (promoting) return;
-    if (multiplayer && !isMyTurn) return;
+    if ((multiplayer && !isMyTurn) || isAiTurn) return;
 
     const targetSquare = cardinalToSquare(targetPos[0], targetPos[2]);
 
@@ -336,19 +355,16 @@ export default function Chessboard({
     dispatch({ type: 'deselect' });
   };
 
-  // ── Online: WebSocket event listeners ──
-  useEffect(() => {
-    if (!multiplayer) return;
-    const { socket, playerId, roomId } = multiplayer;
-
-    const applyRemoteMove = (moveResult: MoveResult) => {
+  // ── Shared move application (remote players + engine) ──
+  const applyExternalMove = useCallback(
+    (san: string): boolean => {
       let move: Move | null = null;
       try {
-        move = chessGame.current.move(moveResult.san);
+        move = chessGame.current.move(san);
       } catch {
         move = null;
       }
-      if (!move) return;
+      if (!move) return false;
 
       const [fx, fz] = squareToCardinal(move.from);
       const [tx, tz] = squareToCardinal(move.to);
@@ -358,7 +374,7 @@ export default function Chessboard({
       const movingPiece = currentPieces.find(
         (p) => Math.abs(p.pos[0] - fx) < 0.1 && Math.abs(p.pos[2] - fz) < 0.1,
       );
-      if (!movingPiece) return;
+      if (!movingPiece) return false;
 
       const result = computeNextPieces(currentPieces, movingPiece.id, targetPos, move);
       if (result.capturedPiece) {
@@ -388,11 +404,49 @@ export default function Chessboard({
       }
       setPieces(updated);
 
-      awaitingServer.current = false;
       const nextTurn = chessGame.current.turn();
       setTurn(nextTurn);
       onTurnChangeRef.current?.(nextTurn);
       emitGameState();
+      return true;
+    },
+    [nodes, materials],
+  );
+
+  // ── Vs. machine: engine move requests ──
+  // ai.playerColor is the HUMAN's color; the engine plays the opposite side.
+  const aiColor: 'w' | 'b' = ai?.playerColor === 'w' ? 'b' : 'w';
+
+  useEffect(() => {
+    if (!ai) return;
+    if (aiMovePending.current) return;
+    if (turn !== aiColor || chessGame.current.isGameOver()) return;
+
+    aiMovePending.current = true;
+    requestBestMove(chessGame.current.fen(), ai.level)
+      .then((bestMove) => {
+        if (!applyExternalMove(bestMove)) {
+          console.warn('Engine produced an illegal move:', bestMove);
+        }
+      })
+      .catch((e) => {
+        console.warn('AI move failed:', e);
+        setAiRetry((r) => r + 1);
+      })
+      .finally(() => {
+        aiMovePending.current = false;
+      });
+  }, [ai, aiColor, turn, aiRetry, applyExternalMove]);
+
+  // ── Online: WebSocket event listeners ──
+  useEffect(() => {
+    if (!multiplayer) return;
+    const { socket, playerId, roomId } = multiplayer;
+
+    const applyRemoteMove = (moveResult: MoveResult) => {
+      if (!applyExternalMove(moveResult.san)) return;
+
+      awaitingServer.current = false;
 
       if (moveResult.gameOver) {
         sendGetGameState(socket, { roomId });
@@ -470,14 +524,17 @@ export default function Chessboard({
       socket.off(WS.RoomError, handleError);
       socket.off(WS.RoomPlayerDisconnect, handlePlayerDisconnect);
     };
-  }, [multiplayer, nodes, materials, setSession, addCapturedPiece]);
+  }, [multiplayer, applyExternalMove, nodes, materials, setSession, addCapturedPiece]);
 
   return (
     <>
       <group {...props} dispose={null}>
         <OrbitControls makeDefault ref={controlsRef} enabled />
 
-        <GameCameraIntro playerColor={multiplayer?.playerColor ?? null} controlsRef={controlsRef} />
+        <GameCameraIntro
+          playerColor={(multiplayer?.playerColor ?? ai?.playerColor ?? null) as PlayerColor | null}
+          controlsRef={controlsRef}
+        />
 
         <directionalLight
           castShadow
@@ -530,7 +587,7 @@ export default function Chessboard({
           position={[0, 0.01, 0]}
           onClick={(e) => {
             e.stopPropagation();
-            if (multiplayer && !isMyTurn) return;
+            if ((multiplayer && !isMyTurn) || isAiTurn) return;
             const targetX = Math.floor(e.point.x) + 0.5;
             const targetZ = Math.floor(e.point.z) + 0.5;
             handleSquareClick(null, [targetX, 0, targetZ]);
