@@ -13,7 +13,10 @@ export default function NavigationGuard() {
 
   // Ref so the blocker callback always reads the latest guard state
   const shouldGuardRef = useRef(false);
-  shouldGuardRef.current = isPlayRoute && !localGameState.isGameOver;
+
+  useEffect(() => {
+    shouldGuardRef.current = isPlayRoute && !localGameState.isGameOver;
+  }, [isPlayRoute, localGameState.isGameOver]);
 
   // Block React Router in-app navigation (back button, link clicks)
   const blocker = useBlocker(

@@ -119,6 +119,7 @@ export default function MainMenu() {
     camera.position.set(t.px, t.py, t.pz);
     camera.lookAt(t.lx, t.ly, t.lz);
     camera.zoom = 1.0;
+    camera.updateProjectionMatrix();
   });
 
   return (
@@ -139,14 +140,10 @@ export default function MainMenu() {
         />
 
         <ambientLight intensity={1.5} />
-        <group position={new THREE.Vector3(-4, 1, -2)} rotation={[0, -Math.PI * 0.08, 0]}>
-          <Text3D
-            castShadow={true}
-            font={'/fonts/ArchivoBlack-Regular.json'}
-            material={new THREE.MeshStandardMaterial({ color: '#fa4343' })}
-            scale={1.5}
-          >
+        <group position={[-4, 1, -2]} rotation={[0, -Math.PI * 0.08, 0]}>
+          <Text3D castShadow={true} font={'/fonts/ArchivoBlack-Regular.json'} scale={1.5}>
             3D
+            <meshStandardMaterial color="#fa4343" />
           </Text3D>
           <Text3D
             castShadow={true}
@@ -175,12 +172,12 @@ export default function MainMenu() {
           <Text3D
             castShadow={true}
             scale={hovered1 ? 1.1 : 1}
-            material={new THREE.MeshStandardMaterial({ color: '#fc7f03' })}
             position={[-5.5, 0.1, 0.8]}
             rotation={[-Math.PI / 3, 0, 0]}
             font={'/fonts/ArchivoBlack-Regular.json'}
           >
             Create Room
+            <meshStandardMaterial color="#fc7f03" />
           </Text3D>
           <mesh
             onClick={() => setShowEnterRoom(true)}
@@ -198,12 +195,12 @@ export default function MainMenu() {
           <Text3D
             castShadow={true}
             scale={hovered2 ? 1.1 : 1}
-            material={new THREE.MeshStandardMaterial({ color: '#fc7f03' })}
             rotation={[-Math.PI / 3, 0, 0]}
             position={[-5.5, 0.1, 2.2]}
             font={'/fonts/ArchivoBlack-Regular.json'}
           >
             Enter Room
+            <meshStandardMaterial color="#fc7f03" />
           </Text3D>
           <mesh //explore hitbox
             onClick={() => void navigate('/play?mode=local')}
@@ -221,12 +218,12 @@ export default function MainMenu() {
           <Text3D
             castShadow={true}
             scale={hovered3 ? 1.1 : 1}
-            material={new THREE.MeshStandardMaterial({ color: '#fc7f03' })}
             rotation={[-Math.PI / 3, 0, 0]}
             position={[-5.5, 0.1, 3.6]}
             font={'/fonts/ArchivoBlack-Regular.json'}
           >
             Explore
+            <meshStandardMaterial color="#fc7f03" />
           </Text3D>
           <mesh //vs machine hitbox
             onClick={() => setShowDifficulty(true)}
@@ -244,12 +241,12 @@ export default function MainMenu() {
           <Text3D
             castShadow={true}
             scale={hovered4 ? 1.1 : 1}
-            material={new THREE.MeshStandardMaterial({ color: '#fc7f03' })}
             position={[-5.5, 0.1, 5]}
             rotation={[-Math.PI / 3, 0, 0]}
             font={'/fonts/ArchivoBlack-Regular.json'}
           >
             VS. machine
+            <meshStandardMaterial color="#fc7f03" />
           </Text3D>
         </group>
 
@@ -271,12 +268,11 @@ export default function MainMenu() {
         {/* tables */}
         <mesh // black squares
           geometry={tableNodes.OPM0038_OPM0038_0.geometry}
-          material={new THREE.MeshStandardMaterial({ color: '#5c472d' })}
           position={[0, -16.28, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={29}
         >
-          {' '}
+          <meshStandardMaterial color="#5c472d" />{' '}
           <Outlines screenspace thickness={0.003} color={'#383838'} />
         </mesh>
       </group>

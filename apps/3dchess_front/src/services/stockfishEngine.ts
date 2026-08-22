@@ -123,11 +123,3 @@ export async function requestBestMove(fen: string, level: AiLevel): Promise<stri
     send(config.goCommand);
   });
 }
-
-export function disposeEngine() {
-  if (!worker) return;
-  worker.terminate();
-  worker = null;
-  readyPromise = null;
-  cleanupPending();
-}

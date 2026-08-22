@@ -269,6 +269,8 @@ input:focus-visible {
 
 .camera-controls .overlay-btn-secondary {
   margin: 0;
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
 }
 
 .camera-snap-toggle {
@@ -304,9 +306,14 @@ input:focus-visible {
   pointer-events: auto;
 }
 
-.game-actions .overlay-btn-primary,
+.game-actions .overlay-btn-primary {
+  margin: 0;
+}
+
 .game-actions .overlay-btn-secondary {
   margin: 0;
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
 }
 
 .game-actions-info {

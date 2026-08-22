@@ -52,10 +52,16 @@ export default function AnimatedPiece({
 }: AnimatedPieceProps) {
   const ref = useRef<THREE.Mesh>(null);
   const initialized = useRef(false);
+
+  // Keep the latest callbacks without mutating refs during render
   const leaveCompleteRef = useRef(onLeaveComplete);
-  leaveCompleteRef.current = onLeaveComplete;
+  useEffect(() => {
+    leaveCompleteRef.current = onLeaveComplete;
+  }, [onLeaveComplete]);
   const animateInCompleteRef = useRef(onAnimateInComplete);
-  animateInCompleteRef.current = onAnimateInComplete;
+  useEffect(() => {
+    animateInCompleteRef.current = onAnimateInComplete;
+  }, [onAnimateInComplete]);
   const leavingStarted = useRef(false);
   const animateInStarted = useRef(false);
 

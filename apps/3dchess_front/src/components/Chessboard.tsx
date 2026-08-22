@@ -95,14 +95,12 @@ type ChessboardProps = {
   controlsRef?: React.RefObject<ElementRef<typeof OrbitControls> | null>;
 } & React.JSX.IntrinsicElements['group'];
 
-export default function Chessboard({
+function useChessboard({
   onTurnChange,
   onGameStateChange,
   multiplayer,
   ai,
-  snapEnabled = false,
   controlsRef: controlsRefProp,
-  ...props
 }: ChessboardProps) {
   const { setSession } = useGameContext();
   const { addCapturedPiece } = useCapturedPieces();
@@ -127,21 +125,29 @@ export default function Chessboard({
   const [turn, setTurn] = useState<'w' | 'b'>(() => chessGame.current.turn());
   const [capturingPieces, setCapturingPieces] = useState<Piece[]>([]);
   const captureByRef = useRef<Record<string, 'w' | 'b'>>({});
+
+  // Keep the latest values without mutating refs during render
   const piecesRef = useRef(pieces);
-  piecesRef.current = pieces;
+  useEffect(() => {
+    piecesRef.current = pieces;
+  }, [pieces]);
+
+  const onTurnChangeRef = useRef(onTurnChange);
+  useEffect(() => {
+    onTurnChangeRef.current = onTurnChange;
+  }, [onTurnChange]);
+
+  const onGameStateChangeRef = useRef(onGameStateChange);
+  useEffect(() => {
+    onGameStateChangeRef.current = onGameStateChange;
+  }, [onGameStateChange]);
+
   const pendingPromotion = useRef<{
     from: Square;
     to: Square;
     targetPos: [number, number, number];
     pieceId: string;
   } | null>(null);
-
-  // Stabilize callbacks so the mount-only effect always calls the latest
-  const onTurnChangeRef = useRef(onTurnChange);
-  onTurnChangeRef.current = onTurnChange;
-
-  const onGameStateChangeRef = useRef(onGameStateChange);
-  onGameStateChangeRef.current = onGameStateChange;
 
   const ownControlsRef = useRef<ElementRef<typeof OrbitControls>>(null);
   const controlsRef = controlsRefProp ?? ownControlsRef;
@@ -526,6 +532,66 @@ export default function Chessboard({
     };
   }, [multiplayer, applyExternalMove, nodes, materials, setSession, addCapturedPiece]);
 
+  const handleCaptureExit = (piece: Piece) => {
+    setCapturingPieces((prev) => prev.filter((p) => p.id !== piece.id));
+    addCapturedPiece(piece, captureByRef.current[piece.id] ?? turn);
+    delete captureByRef.current[piece.id];
+  };
+
+  return {
+    nodes,
+    materials,
+    tableNodes,
+    pieces,
+    capturingPieces,
+    turn,
+    selectedId,
+    highlightedSquares,
+    promoting,
+    checkSquare,
+    handleSquareClick,
+    handlePromotionClick,
+    handleCaptureExit,
+    isMyTurn,
+    isAiTurn,
+    controlsRef,
+  };
+}
+
+export default function Chessboard({
+  onTurnChange,
+  onGameStateChange,
+  multiplayer,
+  ai,
+  snapEnabled = false,
+  controlsRef: controlsRefProp,
+  ...props
+}: ChessboardProps) {
+  const {
+    nodes,
+    materials,
+    tableNodes,
+    pieces,
+    capturingPieces,
+    turn,
+    selectedId,
+    highlightedSquares,
+    promoting,
+    checkSquare,
+    handleSquareClick,
+    handlePromotionClick,
+    handleCaptureExit,
+    isMyTurn,
+    isAiTurn,
+    controlsRef,
+  } = useChessboard({
+    onTurnChange,
+    onGameStateChange,
+    multiplayer,
+    ai,
+    controlsRef: controlsRefProp,
+  });
+
   return (
     <>
       <group {...props} dispose={null}>
@@ -572,12 +638,11 @@ export default function Chessboard({
         {/* table */}
         <mesh // black squares
           geometry={tableNodes.OPM0038_OPM0038_0.geometry}
-          material={new THREE.MeshStandardMaterial({ color: '#5c472d' })}
           position={[0, -16.28, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={29}
         >
-          {' '}
+          <meshStandardMaterial color="#5c472d" />{' '}
           <Outlines screenspace thickness={0.003} color={'#383838'} />
         </mesh>
 
@@ -624,17 +689,13 @@ export default function Chessboard({
             isSelected={false}
             leaving={true}
             animatePosition={false}
-            onLeaveComplete={() => {
-              setCapturingPieces((prev) => prev.filter((p) => p.id !== piece.id));
-              addCapturedPiece(piece, captureByRef.current[piece.id] ?? turn);
-              delete captureByRef.current[piece.id];
-            }}
+            onLeaveComplete={() => handleCaptureExit(piece)}
             onClick={() => {}}
           ></AnimatedPiece>
         ))}
 
         <PawnPromotion
-          color={chessGame.current.turn()} // segun que lazo promociona
+          color={turn} // segun que lazo promociona
           pieceScale={1} // cambiar segun tamaño del plano
           piecePosition={[0, -0.75, -0.5]}
           position={[0, 5, 0]} // encima del peon o simplemente en el centro elevado

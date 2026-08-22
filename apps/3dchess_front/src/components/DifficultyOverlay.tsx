@@ -21,7 +21,9 @@ export default function DifficultyOverlay({ onClose }: DifficultyOverlayProps) {
   return (
     <Html center position={[0, 0, 0]} style={{ pointerEvents: 'none' }}>
       <div className="overlay-container" onPointerDown={(e) => e.stopPropagation()}>
-        <label className="overlay-label">Play vs. machine</label>
+        <h2 className="overlay-label" style={{ margin: 0 }}>
+          Play vs. machine
+        </h2>
 
         <div className="difficulty-color-row">
           <span className="difficulty-color-text">Your color:</span>

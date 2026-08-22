@@ -43,6 +43,7 @@ export const joinGame = async (nameData: PlayerName, roomId: string): Promise<Ro
     if (response.status === 500) {
       throw new Error(errorData.message || `Unexpected error.`);
     }
+    throw new Error(errorData.message || `Failed to join room (HTTP ${response.status})`);
   }
 
   return response.json() as Promise<RoomPlayer>;
@@ -82,6 +83,7 @@ const getRoomState = async (roomId: string): Promise<GameState> => {
     if (response.status === 500) {
       throw new Error(errorData.message || `Unexpected error.`);
     }
+    throw new Error(errorData.message || `Failed to get room state (HTTP ${response.status})`);
   }
 
   return response.json() as Promise<GameState>;
@@ -98,6 +100,7 @@ const getMoveHistory = async (roomId: string): Promise<MoveHistory> => {
     if (response.status === 500) {
       throw new Error(errorData.message || `Unexpected error.`);
     }
+    throw new Error(errorData.message || `Failed to get move history (HTTP ${response.status})`);
   }
 
   return response.json() as Promise<MoveHistory>;
@@ -123,6 +126,7 @@ const getGameList = async (gameListReq: GameListReq): Promise<GameList> => {
     if (response.status === 500) {
       throw new Error(errorData.message || `Unexpected error.`);
     }
+    throw new Error(errorData.message || `Failed to get game list (HTTP ${response.status})`);
   }
 
   return response.json() as Promise<GameList>;

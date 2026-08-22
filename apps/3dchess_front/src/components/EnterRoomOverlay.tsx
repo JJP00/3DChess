@@ -1,7 +1,7 @@
 import { Html } from '@react-three/drei';
 import { useEffect, useReducer } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlayerColor, WS } from '@3dchess/shared';
+import { PlayerColor, WS, type GameState as SharedGameState } from '@3dchess/shared';
 import { joinGame } from '../services/api.ts';
 import { connectToGame } from '../services/socket.ts';
 import { useGameContext } from '../context/GameContext.tsx';
@@ -187,17 +187,6 @@ export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
         playerColor: PlayerColor.Black,
         connectionStatus: 'connecting',
       });
-
-      // Attach listeners before the socket connects so room:ready is never missed
-      const socket = connectToGame({ roomId: result.roomId, playerId: result.playerId });
-      socket.on(WS.RoomReady, (gameState) => {
-        setSession({ gameState, connectionStatus: 'playing' });
-        void navigate('/play?mode=online');
-      });
-      socket.on(WS.RoomWaiting, (gameState) => {
-        setSession({ gameState, connectionStatus: 'waiting' });
-      });
-      setSocket(socket);
     } catch (e) {
       dispatch({
         type: 'setError',
@@ -233,6 +222,32 @@ export default function EnterRoomOverlay({ onClose }: EnterRoomOverlayProps) {
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
   }, [roomPlayer]);
+
+  // Socket + room listeners are created and registered in one synchronous
+  // effect body (the socket's connect event can only fire after it returns,
+  // so `room:ready` is never missed) and released when this component re-runs
+  // or unmounts. The socket stays connected for the game: RoomReady navigates
+  // away, and clearSession() owns the disconnect.
+  useEffect(() => {
+    if (!roomPlayer) return;
+
+    const socket = connectToGame({ roomId: roomPlayer.roomId, playerId: roomPlayer.playerId });
+    const onReady = (gameState: SharedGameState) => {
+      setSession({ gameState, connectionStatus: 'playing' });
+      void navigate('/play?mode=online');
+    };
+    const onWaiting = (gameState: SharedGameState) => {
+      setSession({ gameState, connectionStatus: 'waiting' });
+    };
+    socket.on(WS.RoomReady, onReady);
+    socket.on(WS.RoomWaiting, onWaiting);
+    setSocket(socket);
+
+    return () => {
+      socket.off(WS.RoomReady, onReady);
+      socket.off(WS.RoomWaiting, onWaiting);
+    };
+  }, [roomPlayer, setSession, setSocket, navigate]);
 
   return (
     <Html center position={[0, 0, 0]} style={{ pointerEvents: 'none' }}>

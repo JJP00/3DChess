@@ -2,7 +2,7 @@ import type { ReactDoctorConfig } from 'react-doctor/api';
 
 export default {
   ignore: {
-    files: ['dist/**'],
+    files: ['dist/**', 'public/stockfish/**'],
     overrides: [
       {
         files: [

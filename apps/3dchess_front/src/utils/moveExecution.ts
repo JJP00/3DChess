@@ -27,20 +27,20 @@ export function computeNextPieces(
 
   const capturedPiece = capturedId ? (prev.find((p) => p.id === capturedId) ?? null) : null;
 
-  const pieces = prev
-    .filter((p) => p.id !== capturedId)
-    .map((p) => {
-      if (p.id === selectedId) {
-        return {
-          ...p,
-          pos: [targetPos[0], p.pos[1], targetPos[2]] as [number, number, number],
-        };
-      }
-      if (rookID && p.id === rookID && rookPos) {
-        return { ...p, pos: rookPos };
-      }
-      return p;
-    });
+  const pieces: Piece[] = [];
+  for (const p of prev) {
+    if (p.id === capturedId) continue;
+    if (p.id === selectedId) {
+      pieces.push({
+        ...p,
+        pos: [targetPos[0], p.pos[1], targetPos[2]] as [number, number, number],
+      });
+    } else if (rookID && p.id === rookID && rookPos) {
+      pieces.push({ ...p, pos: rookPos });
+    } else {
+      pieces.push(p);
+    }
+  }
 
   return { pieces, capturedPiece };
 }
